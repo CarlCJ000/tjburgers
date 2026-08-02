@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TJ BURGER'S | Faça seu Pedido</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        principal: '#92400E',
+                        destaque: '#F59E0B',
+                        escuro: '#1F1F1F',
+                        claro: '#FFFBEB',
+                    },
+                    fontFamily: {
+                        titulo: ['Poppins', 'sans-serif'],
+                        corpo: ['Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .secao-padding { @apply py-14 px-4 md:px-8 lg:px-16; }
+            .cartao { @apply bg-white rounded-xl shadow-lg p-5 hover:shadow-xl transition-all; }
+            .btn-add { @apply bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded-lg font-medium mt-2 transition; }
+            .btn-carrinho { @apply bg-destaque hover:bg-amber-500 text-white px-4 py-2 rounded-lg font-bold transition; }
+            .img-produto { @apply w-full h-48 object-cover rounded-lg mb-3; }
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-100 font-corpo text-gray-800">
+
+    <!-- Cabeçalho + Botão Carrinho -->
+    <header class="bg-escuro text-claro py-6 text-center sticky top-0 z-20 shadow-lg">
+        <div class="max-w-6xl mx-auto px-4 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-titulo font-bold text-destaque">🍔 TJ BURGER'S</h1>
+            <button onclick="abrirCarrinho()" class="btn-carrinho relative">
+                <i class="fa fa-shopping-cart"></i> Pedido
+                <span id="qtd-carrinho" class="absolute -top-2 -right-2 bg-red-600 text-white text-xs w-6 h-6 rounded-full flex items-center justify-center hidden">0</span>
+            </button>
+        </div>
+        <p class="text-sm mt-2">Carne fresca • Artesanal • Fortaleza/CE</p>
+    </header>
+
+    <!-- Navegação -->
+    <nav class="bg-principal text-white py-2 shadow-md">
+        <div class="flex justify-center gap-4 md:gap-6 text-sm flex-wrap px-2">
+            <a href="#classicos" class="hover:text-destaque">Clássicos</a>
+            <a href="#especiais" class="hover:text-destaque">Especiais</a>
+            <a href="#acompanhamentos" class="hover:text-destaque">Acompanhamentos</a>
+            <a href="#bebidas" class="hover:text-destaque">Bebidas</a>
+            <a href="#combos" class="hover:text-destaque">Combos</a>
+        </div>
+    </nav>
+
+    <main>
+        <!-- LANCHES CLÁSSICOS COM FOTOS -->
+        <section id="classicos" class="secao-padding max-w-6xl mx-auto">
+            <h2 class="text-3xl font-titulo font-bold text-center text-principal mb-8">🍔 Lanches Clássicos</h2>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="cartao">
+                    <img src="https://i.imgur.com/8Z7Q3wL.jpg" alt="Classic Burguer" class="img-produto">
+                    <h3 class="font-bold text-xl">Classic Burguer</h3>
+                    <p class="text-gray-600 text-sm my-2">Pão macio, hambúrguer 120g, queijo mussarela, alface e tomate</p>
+                    <p class="text-destaque font-bold text-lg">R$ 12,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Classic Burguer', 12.90)">+ Adicionar</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/9XrG5zA.jpg" alt="Queijo & Bacon" class="img-produto">
+                    <h3 class="font-bold text-xl">Queijo & Bacon</h3>
+                    <p class="text-gray-600 text-sm my-2">Pão brioche, hambúrguer 150g, cheddar, bacon crocante, maionese caseira</p>
+                    <p class="text-destaque font-bold text-lg">R$ 18,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Queijo & Bacon', 18.90)">+ Adicionar</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/7sBkLpR.jpg" alt="X-Burguer" class="img-produto">
+                    <h3 class="font-bold text-xl">X-Burguer</h3>
+                    <p class="text-gray-600 text-sm my-2">Pão gergelim, 2x100g carne, presunto, queijo, ovo, milho e ervilha</p>
+                    <p class="text-destaque font-bold text-lg">R$ 16,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('X-Burguer', 16.90)">+ Adicionar</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/6YtWq9M.jpg" alt="Barbecue" class="img-produto">
+                    <h3 class="font-bold text-xl">Barbecue</h3>
+                    <p class="text-gray-600 text-sm my-2">180g carne, queijo prato, cebola caramelizada, molho barbecue, alface</p>
+                    <p class="text-destaque font-bold text-lg">R$ 21,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Barbecue', 21.90)">+ Adicionar</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- LANCHES ESPECIAIS COM FOTOS -->
+        <section id="especiais" class="secao-padding max-w-6xl mx-auto bg-amber-50/70">
+            <h2 class="text-3xl font-titulo font-bold text-center text-principal mb-8">🔥 Lanches Especiais</h2>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="cartao">
+                    <img src="https://i.imgur.com/2vJgNqH.jpg" alt="TJ Duplo" class="img-produto">
+                    <h3 class="font-bold text-xl">TJ Duplo</h3>
+                    <p class="text-gray-600 text-sm my-2">2x150g carne, cheddar, bacon, cebola roxa, molho especial da casa</p>
+                    <p class="text-destaque font-bold text-lg">R$ 26,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('TJ Duplo', 26.90)">+ Adicionar</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/3zRcVbT.jpg" alt="Picante da Casa" class="img-produto">
+                    <h3 class="font-bold text-xl">Picante da Casa</h3>
+                    <p class="text-gray-600 text-sm my-2">180g carne, queijo pepper jack, jalapeño, molho defumado picante</p>
+                    <p class="text-destaque font-bold text-lg">R$ 23,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Picante da Casa', 23.90)">+ Adicionar</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/4xQpLmS.jpg" alt="Costela Defumada" class="img-produto">
+                    <h3 class="font-bold text-xl">Costela Defumada</h3>
+                    <p class="text-gray-600 text-sm my-2">Costela desfiada, mussarela, barbecue agridoce, cebola frita</p>
+                    <p class="text-destaque font-bold text-lg">R$ 28,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Costela Defumada', 28.90)">+ Adicionar</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/5tBzWqR.jpg" alt="Vegano" class="img-produto">
+                    <h3 class="font-bold text-xl">Vegano</h3>
+                    <p class="text-gray-600 text-sm my-2">Hambúrguer grão-de-bico, queijo vegetal, alface, tomate, pão integral</p>
+                    <p class="text-destaque font-bold text-lg">R$ 22,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Vegano', 22.90)">+ Adicionar</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ACOMPANHAMENTOS -->
+        <section id="acompanhamentos" class="secao-padding max-w-6xl mx-auto">
+            <h2 class="text-3xl font-titulo font-bold text-center text-principal mb-8">🥔 Acompanhamentos</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="cartao">
+                    <img src="https://i.imgur.com/9sWzXqL.jpg" alt="Batata Frita Média" class="img-produto">
+                    <h3 class="font-bold">Batata Frita Média</h3>
+                    <p class="text-destaque font-bold text-lg">R$ 8,00</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Batata Frita Média', 8.00)">+</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/8aQwErt.jpg" alt="Batata Frita Grande" class="img-produto">
+                    <h3 class="font-bold">Batata Frita Grande</h3>
+                    <p class="text-destaque font-bold text-lg">R$ 12,00</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Batata Frita Grande', 12.00)">+</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/7zXcVbN.jpg" alt="Batata Cheddar e Bacon" class="img-produto">
+                    <h3 class="font-bold">Batata Cheddar/Bacon</h3>
+                    <p class="text-destaque font-bold text-lg">R$ 15,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Batata Cheddar e Bacon', 15.90)">+</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/6bNpLqR.jpg" alt="Anéis de Cebola" class="img-produto">
+                    <h3 class="font-bold">Anéis de Cebola (8un)</h3>
+                    <p class="text-destaque font-bold text-lg">R$ 10,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Anéis de Cebola', 10.90)">+</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- BEBIDAS -->
+        <section id="bebidas" class="secao-padding max-w-6xl mx-auto bg-amber-50/70">
+            <h2 class="text-3xl font-titulo font-bold text-center text-principal mb-8">🥤 Bebidas</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="cartao">
+                    <img src="https://i.imgur.com/5sWzXqL.jpg" alt="Refrigerante Lata" class="img-produto">
+                    <h3 class="font-bold">Refri Lata</h3>
+                    <p class="preco">R$4,00</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Refrigerante Lata',4)">+</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/4aQwErt.jpg" alt="Suco Natural" class="img-produto">
+                    <h3 class="font-bold">Suco Natural</h3>
+                    <p class="preco">R$5,50</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Suco Natural',5.5)">+</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/3zXcVbN.jpg" alt="Milkshake" class="img-produto">
+                    <h3 class="font-bold">Milkshake 400ml</h3>
+                    <p class="preco">R$14,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Milkshake',14.9)">+</button>
+                </div>
+                <div class="cartao">
+                    <img src="https://i.imgur.com/2bNpLqR.jpg" alt="Água" class="img-produto">
+                    <h3 class="font-bold">Água</h3>
+                    <p class="preco">R$2,50</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Água',2.5)">+</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="combos" class="secao-padding max-w-6xl mx-auto">
+            <h2 class="text-3xl font-titulo font-bold text-center text-principal mb-8">🍟 Combos</h2>
+            <div class="grid sm:grid-cols-3 gap-6">
+                <div class="cartao border-l-4 border-destaque">
+                    <img src="https://i.imgur.com/combo1.jpg" alt="Combo Individual" class="img-produto">
+                    <h3 class="font-bold">Combo Individual</h3>
+                    <p class="text-sm mt-1">1 lanche + batata pequena + refri lata</p>
+                    <p class="preco mt-2">R$22,00</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Combo Individual',22)">+</button>
+                </div>
+                <div class="cartao border-l-4 border-destaque">
+                    <img src="https://i.imgur.com/combo2.jpg" alt="Combo Duplo" class="img-produto">
+                    <h3 class="font-bold">Combo Duplo</h3>
+                    <p class="text-sm mt-1">2 lanches especiais + batata grande + 2 refri</p>
+                    <p class="preco mt-2">R$48,00</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Combo Duplo',48)">+</button>
+                </div>
+                <div class="cartao border-l-4 border-destaque">
+                    <img src="https://i.imgur.com/combo3.jpg" alt="Combo Família" class="img-produto">
+                    <h3 class="font-bold">Combo Família</h3>
+                    <p class="text-sm mt-1">4 lanches + 2 batatas + refri 2L + anéis de cebola</p>
+                    <p class="preco mt-2">R$79,90</p>
+                    <button class="btn-add w-full" onclick="adicionarItem('Combo Família',79.90)">+</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DO CARRINHO COM NOVOS CAMPOS -->
+    <div id="modal-carrinho" class="fixed inset-0 bg-black/60 z-30 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+            <h3 class="text-2xl font-bold text-center text-principal mb-4">🛒 Seu Pedido</h3>
+            <div id="lista-itens" class="space-y-3 mb-4"></div>
+            <div class="border-t-2 pt-3 text-right text-xl font-bold">Total: <span id="total-pedido">R$ 0,00</span></div>
+
+            <div class="mt-4 space-y-3">
+                <input type="text" id="nome-cliente" placeholder="Seu nome completo" class="w-full border p-2 rounded-lg">
+                
+                <!-- Opção: Entrega ou Retirada -->
+                <div>
+                    <p class="font-medium mb-1">Forma de recebimento:</p>
+                    <label class="inline-flex items-center mr-4">
+                        <input type="radio" name="recebimento" value="Entrega" checked onchange="trocarEndereco()">
+                        <span class="ml-1">Entrega</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="recebimento" value="Retirada" onchange="trocarEndereco()">
+                        <span class="ml-1">Retirada na loja</span>
+                    </label>
+                </div>
+                <input type="text" id="endereco-cliente" placeholder="Endereço completo (rua, número, bairro)" class="w-full border p-2 rounded-lg">
+
+                <!-- Forma de pagamento -->
+                <div>
+                    <p class="font-medium mb-1">Forma de pagamento:</p>
+                    <select id="pagamento" class="w-full border p-2 rounded-lg">
+                        <option value="Dinheiro">Dinheiro</option>
+                        <option value="Pix">Pix</option>
+                        <option value="Cartão de Crédito">Cartão de Crédito</option>
+                        <option value="Cartão de Débito">Cartão de Débito</option>
+                    </select>
+                </div>
+
+                <input type="text" id="observacao" placeholder="Observação: sem cebola, ponto da carne, troco para quanto..." class="w-full border p-2 rounded-lg">
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <button onclick="fecharCarrinho()" class="flex-1 bg-gray-500 text-white py-3 rounded-lg font-bold">Continuar Comprando</button>
+                <button onclick="enviarPedido()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold">Enviar Pedido 📲</button>
+            </div>
+            <button onclick="limparCarrinho()" class="w-full mt-3 text-red-600 font-medium">Limpar todos os itens</button>
+        </div>
+    </div>
+
+    <footer class="bg-escuro text-center text-claro py-6 mt-10">
+        <p>📍 Rua X, Nº Y, Fortaleza/CE | 📞 (85) 9XXXX-XXXX | @tjburgers</p>
+        <p class="text-sm mt-2">Pagamento: Dinheiro, Pix, Cartões | Entrega sujeita a taxa</p>
+    </footer>
+
+    <script>
+        let carrinho = [];
+        const TELEFONE_LOJA = "5585921778457"; // Seu número completo
+
+        function atualizarContador() {
+            const qtdEl = document.getElementById('qtd-carrinho');
+            const totalItens = carrinho.reduce((soma, item) => soma + item.qtd, 0);
+            qtdEl.textContent = totalItens;
+            qtdEl.classList.toggle('hidden', totalItens === 0);
+        }
+
+        function adicionarItem(nome, preco) {
+            const existe = carrinho.find(i => i.nome === nome);
+            if (existe) existe.qtd++;
+            else carrinho.push({ nome, preco, qtd: 1 });
+            atualizarContador();
+            alert(`${nome} adicionado ao pedido!`);
+        }
+
+        function removerItem(nome) {
+            carrinho = carrinho.filter(i => i.nome !== nome);
+            atualizarContador();
+            renderizarCarrinho();
+        }
+
+        function alterarQtd(nome, delta) {
+            const item = carrinho.find(i => i.nome === nome);
+            if (!item) return;
+            item.qtd += delta;
+            if (item.qtd <= 0) removerItem(nome);
+            else renderizarCarrinho();
+            atualizarContador();
+        }
+
+        function renderizarCarrinho() {
+            const listaEl = document.getElementById('lista-itens');
+            const totalEl = document.getElementById('total-pedido');
+            listaEl.innerHTML = '';
+            let total = 0;
+
+            if (carrinho.length === 0) {
+                listaEl.innerHTML = "<p class='text-center text-gray-500'>Seu pedido está vazio</p>";
+                totalEl.textContent = "R$ 0,00";
+                return;
+            }
+
+            carrinho.forEach(item => {
+                const subtotal = item.preco * item.qtd;
+                total += subtotal;
+                listaEl.innerHTML += `
+                <div class="flex justify-between items-center border-b pb-2">
+                    <div>
+                        <strong>${item.nome}</strong><br>
+                        R$ ${item.preco.toFixed(2)} cada
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="alterarQtd('${item.nome}', -1)" class="w-8 h-8 bg-gray-200 rounded">-</button>
+                        <span class="w-6 text-center font-bold">${item.qtd}</span>
+                        <button onclick="alterarQtd('${item.nome}', +1)" class="w-8 h-8 bg-gray-200 rounded">+</button>
+                        <button onclick="removerItem('${item.nome}')" class="text-red-500 ml-2"><i class="fa fa-trash"></i></button>
+                    </div>
+                </div>`;
+            });
+            totalEl.textContent = `R$ ${total.toFixed(2)}`;
+        }
+
+        function abrirCarrinho() { renderizarCarrinho(); document.getElementById('modal-carrinho').classList.remove('hidden'); }
+        function fecharCarrinho() { document.getElementById('modal-carrinho').classList.add('hidden'); }
+        function limparCarrinho() { carrinho = []; atualizarContador(); renderizarCarrinho(); }
+
+        // Esconde endereço se for retirada
+        function trocarEndereco() {
+            const endEl = document.getElementById('endereco-cliente');
+            const tipo = document.querySelector('input[name="recebimento"]:checked').value;
+            endEl.disabled = tipo === "Retirada";
+            endEl.placeholder = tipo === "Retirada" ? "Não necessário para retirada" : "Endereço completo (rua, número, bairro)";
+            if (tipo === "Retirada") endEl.value = "";
+        }
+
+        function enviarPedido() {
+            if (carrinho.length === 0) return alert('Adicione pelo menos um item!');
+            const nome = document.getElementById('nome-cliente').value.trim();
+            const recebimento = document.querySelector('input[name="recebimento"]:checked').value;
+            let endereco = document.getElementById('endereco-cliente').value.trim();
+            const pagamento = document.getElementById('pagamento').value;
+            const obs = document.getElementById('observacao').value.trim() || 'Nenhuma';
+
+            if (!nome) return alert('Informe seu nome!');
+            if (recebimento === "Entrega" && !endereco) return alert('Informe o endereço para entrega!');
+            if (recebimento === "Retirada") endereco = "Retirada na loja: Rua X, Nº Y, Bairro Z, Fortaleza/CE";
+
+            let mensagem = `🍔 *PEDIDO - TJ BURGER'S*
+Cliente: ${nome}
+Recebimento: ${recebimento}
+${recebimento === "Entrega" ? "Endereço: " + endereco : endereco}
+Pagamento: ${pagamento}
+Obs: ${obs}
+
+ITENS:
+`;
+            let total = 0;
+            carrinho.forEach(i => { 
+                mensagem += `• ${i.qtd}x ${i.nome} - R$ ${(i.preco*i.qtd).toFixed(2)}\n`; 
+                total += i.preco*i.qtd; 
+            });
+            mensagem += `\n*TOTAL: R$ ${total.toFixed(2)}*`;
+            
+            window.open(`https://wa.me/${5585921778457}?text=${encodeURIComponent(mensagem)}`, '_blank');
+        }
+    </script>
+</body>
+</html>

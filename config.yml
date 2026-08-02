@@ -1,0 +1,51 @@
+backend:
+  name: git-gateway
+  branch: main
+media_folder: "imagens"
+public_folder: "/imagens"
+collections:
+  - name: cardapio
+    label: Cardápio
+    files:
+      - name: index
+        label: Página Principal
+        file: index.html
+        fields:
+          - label: Lanches Clássicos
+            name: classicos
+            widget: list
+            fields:
+              - {label: Nome do lanche, name: nome, widget: string}
+              - {label: Descrição, name: desc, widget: text}
+              - {label: Preço, name: preco, widget: number}
+              - {label: Imagem, name: img, widget: image}
+          - label: Lanches Especiais
+            name: especiais
+            widget: list
+            fields:
+              - {label: Nome do lanche, name: nome, widget: string}
+              - {label: Descrição, name: desc, widget: text}
+              - {label: Preço, name: preco, widget: number}
+              - {label: Imagem, name: img, widget: image}
+          - label: Acompanhamentos
+            name: acompanhamentos
+            widget: list
+            fields:
+              - {label: Nome, name: nome, widget: string}
+              - {label: Preço, name: preco, widget: number}
+              - {label: Imagem, name: img, widget: image}
+          - label: Bebidas
+            name: bebidas
+            widget: list
+            fields:
+              - {label: Nome, name: nome, widget: string}
+              - {label: Preço, name: preco, widget: number}
+              - {label: Imagem, name: img, widget: image}
+          - label: Combos
+            name: combos
+            widget: list
+            fields:
+              - {label: Nome, name: nome, widget: string}
+              - {label: Descrição, name: desc, widget: text}
+              - {label: Preço, name: preco, widget: number}
+              - {label: Imagem, name: img, widget: image}
