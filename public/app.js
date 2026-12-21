@@ -97,6 +97,7 @@ document.getElementById('app').innerHTML = `
           </form>
           <div class="panel"><h3>Contas fechadas hoje</h3><div id="closedOrders"></div></div>
           <div class="panel"><h3>Movimentações de hoje</h3><div id="cashMovements"></div></div>
+          <div class="panel"><h3>Histórico do caixa</h3><div id="cashHistory"></div></div>
         </div>
       </div>
     </section>
@@ -734,6 +735,21 @@ function renderCash() {
           <button class="btn ghost small-btn" type="button" data-cash-delete="${movement.id}">Apagar</button></span>
         </div>`).join('')
     : '<p class="muted">Nenhuma movimentação manual hoje.</p>';
+  const historyBox = $('cashHistory');
+  if (historyBox && operations.history) {
+    const month = operations.month || { sales_cents: 0, orders: 0, balance_cents: 0 };
+    historyBox.innerHTML = `
+      <div class="cash-cards">
+        <div class="cash-card highlight"><small>Vendas do mês</small><strong>${money(month.sales_cents)}</strong></div>
+        <div class="cash-card"><small>Contas fechadas no mês</small><strong>${month.orders}</strong></div>
+        <div class="cash-card"><small>Saldo do mês</small><strong>${money(month.balance_cents)}</strong></div>
+      </div>
+      ${operations.history.length ? operations.history.map((row) => `
+        <div class="cart-line">
+          <span>${row.day.split('-').reverse().join('/')} • ${row.orders} conta(s)</span>
+          <strong>${money(row.balance_cents)}</strong>
+        </div>`).join('') : '<p class="muted">Nenhum dia fechado ainda.</p>'}`;
+  }
   document.querySelectorAll('[data-cash-delete]').forEach((button) => button.addEventListener('click', async () => {
     try {
       operations = await api(`/api/admin/cash/${button.dataset.cashDelete}`, { method: 'DELETE' });

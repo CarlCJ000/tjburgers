@@ -199,12 +199,12 @@ function getOperations() {
   const openOrders = db.prepare(
     "SELECT * FROM orders WHERE status IN ('novo', 'preparando', 'pronta') ORDER BY created_at"
   ).all().map(serializeOrder);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const closedToday = db.prepare(
-    "SELECT * FROM orders WHERE status = 'fechada' AND date(closed_at) = date(?) ORDER BY closed_at DESC"
+    "SELECT * FROM orders WHERE status = 'fechada' AND date(closed_at, '-3 hours') = date(?) ORDER BY closed_at DESC"
   ).all(today).map(serializeOrder);
   const movements = db.prepare(
-    "SELECT * FROM cash_movements WHERE date(created_at) = date(?) ORDER BY created_at DESC"
+    "SELECT * FROM cash_movements WHERE date(created_at, '-3 hours') = date(?) ORDER BY created_at DESC"
   ).all(today);
   const byPayment = {};
   for (const order of closedToday) {
@@ -214,7 +214,38 @@ function getOperations() {
   const salesCents = closedToday.reduce((sum, order) => sum + order.total_cents, 0);
   const entriesCents = movements.filter((m) => m.type === 'entrada').reduce((sum, m) => sum + m.amount_cents, 0);
   const exitsCents = movements.filter((m) => m.type === 'saida').reduce((sum, m) => sum + m.amount_cents, 0);
+  const historyRows = db.prepare(`
+    SELECT date(closed_at, '-3 hours') AS day, COUNT(*) AS orders, SUM(total_cents) AS sales_cents
+    FROM orders WHERE status = 'fechada' AND closed_at IS NOT NULL
+    GROUP BY day ORDER BY day DESC LIMIT 31
+  `).all();
+  const movementRows = db.prepare(`
+    SELECT date(created_at, '-3 hours') AS day,
+      SUM(CASE WHEN type = 'entrada' THEN amount_cents ELSE 0 END) AS entries_cents,
+      SUM(CASE WHEN type = 'saida' THEN amount_cents ELSE 0 END) AS exits_cents
+    FROM cash_movements GROUP BY day
+  `).all();
+  const movementsByDay = Object.fromEntries(movementRows.map((row) => [row.day, row]));
+  const history = historyRows.map((row) => {
+    const movement = movementsByDay[row.day] || { entries_cents: 0, exits_cents: 0 };
+    return {
+      day: row.day,
+      orders: row.orders,
+      sales_cents: row.sales_cents || 0,
+      entries_cents: movement.entries_cents || 0,
+      exits_cents: movement.exits_cents || 0,
+      balance_cents: (row.sales_cents || 0) + (movement.entries_cents || 0) - (movement.exits_cents || 0),
+    };
+  });
+  const monthPrefix = today.slice(0, 7);
+  const month = history.filter((row) => row.day.startsWith(monthPrefix));
   return {
+    history,
+    month: {
+      sales_cents: month.reduce((sum, row) => sum + row.sales_cents, 0),
+      orders: month.reduce((sum, row) => sum + row.orders, 0),
+      balance_cents: month.reduce((sum, row) => sum + row.balance_cents, 0),
+    },
     tables,
     open_orders: openOrders,
     closed_today: closedToday,
@@ -484,11 +515,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=17">
+  <link rel="stylesheet" href="/styles.css?v=18">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=17"></script>
+  <script src="/app.js?v=18"></script>
 </body>
 </html>`;
 
