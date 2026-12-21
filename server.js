@@ -133,6 +133,7 @@ function cleanText(value, max = 200) {
 }
 
 function cleanMoneyCents(value) {
+  if (value == null || value === '') return 0;
   const cents = Math.round(Number(value));
   if (!Number.isFinite(cents) || cents < 0 || cents > 100_000_000) {
     throw Object.assign(new Error('Preço inválido.'), { status: 400 });
@@ -522,11 +523,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=19">
+  <link rel="stylesheet" href="/styles.css?v=20">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=19"></script>
+  <script src="/app.js?v=20"></script>
 </body>
 </html>`;
 
