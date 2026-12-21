@@ -101,6 +101,7 @@ let cart = new Map();
 let activeCategory = 'Todos';
 let isAdmin = false;
 let currentGroupKey = null;
+let pendingDeleteId = null;
 
 const money = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -389,7 +390,7 @@ function renderAdminItems() {
       </div>
       <div class="admin-actions">
         <button class="btn ghost" type="button" data-edit="${item.id}">Editar</button>
-        <button class="btn ghost" type="button" data-delete="${item.id}">Apagar</button>
+        <button class="btn ghost" type="button" data-delete="${item.id}">${pendingDeleteId === item.id ? 'Confirmar apagar?' : 'Apagar'}</button>
       </div>
     </div>`).join('') : '<p>Nenhum item cadastrado ainda.</p>';
 
@@ -421,8 +422,14 @@ function editItem(id) {
 }
 
 async function deleteItem(id) {
-  const item = items.find((candidate) => candidate.id === id);
-  if (!confirm(`Apagar "${item?.name || 'este item'}" do cardápio?`)) return;
+  if (pendingDeleteId !== id) {
+    pendingDeleteId = id;
+    renderAdminItems();
+    toast('Toque em "Confirmar apagar?" para apagar o item.');
+    setTimeout(() => { if (pendingDeleteId === id) { pendingDeleteId = null; renderAdminItems(); } }, 6000);
+    return;
+  }
+  pendingDeleteId = null;
   try {
     const data = await api(`/api/admin/items/${id}`, { method: 'DELETE' });
     items = data.items;
