@@ -82,6 +82,15 @@ document.getElementById('app').innerHTML = `
       </form>
     </div>
   </div>
+  <div id="variantModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="variantTitle">
+    <div class="modal-card">
+      <div class="modal-head"><h2 id="variantTitle"></h2><button id="closeVariant" class="icon-btn" type="button" aria-label="Fechar">×</button></div>
+      <p id="variantDescription" class="description"></p>
+      <p class="variant-question">Qual carne você quer?</p>
+      <div id="variantOptions"></div>
+      <button id="doneVariant" class="btn primary full-btn" type="button">Pronto</button>
+    </div>
+  </div>
   <div id="toast" class="toast hidden" role="status"></div>
 `;
 
@@ -91,6 +100,7 @@ let items = [];
 let cart = new Map();
 let activeCategory = 'Todos';
 let isAdmin = false;
+let currentGroupKey = null;
 
 const money = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -154,6 +164,25 @@ function renderCategories() {
   });
 }
 
+const VARIANT_PATTERN = /^(.+?)\s*\((carne industrial|carne artesanal)\)$/i;
+
+function groupItems(list) {
+  const groups = new Map();
+  for (const item of list) {
+    const match = item.name.match(VARIANT_PATTERN);
+    const baseName = match ? match[1].trim() : item.name;
+    const variantLabel = match ? match[2].toLowerCase() : null;
+    const key = `${item.category}::${baseName.toLowerCase()}`;
+    if (!groups.has(key)) groups.set(key, { key, baseName, category: item.category, variants: [] });
+    groups.get(key).variants.push({ ...item, variantLabel });
+  }
+  for (const group of groups.values()) {
+    group.variants.sort((x, y) => x.price_cents - y.price_cents);
+    group.isVariantGroup = group.variants.length > 1 && group.variants.every((v) => v.variantLabel);
+  }
+  return [...groups.values()];
+}
+
 function renderItems() {
   const query = $('search').value.trim().toLowerCase();
   const visible = items.filter((item) => {
@@ -161,24 +190,39 @@ function renderItems() {
     const inSearch = !query || `${item.name} ${item.description} ${item.category}`.toLowerCase().includes(query);
     return inCategory && inSearch;
   });
-  $('emptyMenu').classList.toggle('hidden', visible.length > 0);
-  $('items').innerHTML = visible.map((item) => {
-    const qty = cart.get(item.id) || 0;
+  const groups = groupItems(visible);
+  $('emptyMenu').classList.toggle('hidden', groups.length > 0);
+  $('items').innerHTML = groups.map((group) => {
+    const first = group.variants[0];
+    const image = group.variants.find((v) => v.image_url)?.image_url || '';
+    const anyAvailable = group.variants.some((v) => v.available);
+    let foot;
+    if (!anyAvailable) {
+      foot = '<span class="sold-out">Esgotado</span>';
+    } else if (group.isVariantGroup) {
+      const totalQty = group.variants.reduce((sum, v) => sum + (cart.get(v.id) || 0), 0);
+      foot = `<button type="button" class="btn primary choose-btn" data-choose="${escapeHtml(group.key)}">${totalQty ? `Escolher (${totalQty} no pedido)` : 'Escolher a carne'}</button>`;
+    } else {
+      const qty = cart.get(first.id) || 0;
+      foot = `<div class="qty">
+                <button type="button" data-dec="${first.id}" aria-label="Diminuir">−</button>
+                <strong>${qty}</strong>
+                <button type="button" data-inc="${first.id}" aria-label="Adicionar">+</button>
+              </div>`;
+    }
+    const priceLabel = group.isVariantGroup
+      ? `<span class="price-from">a partir de</span> ${money(first.price_cents)}`
+      : money(first.price_cents);
     return `
       <article class="card">
-        ${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">` : ''}
+        ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(group.baseName)}" loading="lazy">` : ''}
         <div class="card-body">
-          <div class="category-label">${escapeHtml(item.category)}</div>
-          <h3>${escapeHtml(item.name)}</h3>
-          <p class="description">${escapeHtml(item.description)}</p>
+          <div class="category-label">${escapeHtml(group.category)}</div>
+          <h3>${escapeHtml(group.baseName)}</h3>
+          <p class="description">${escapeHtml(first.description)}</p>
           <div class="card-foot">
-            <span class="price">${money(item.price_cents)}</span>
-            ${item.available ? `
-              <div class="qty">
-                <button type="button" data-dec="${item.id}" aria-label="Diminuir">−</button>
-                <strong>${qty}</strong>
-                <button type="button" data-inc="${item.id}" aria-label="Adicionar">+</button>
-              </div>` : '<span class="sold-out">Esgotado</span>'}
+            <span class="price">${priceLabel}</span>
+            ${foot}
           </div>
         </div>
       </article>`;
@@ -186,6 +230,38 @@ function renderItems() {
 
   document.querySelectorAll('[data-inc]').forEach((button) => button.addEventListener('click', () => changeQty(Number(button.dataset.inc), 1)));
   document.querySelectorAll('[data-dec]').forEach((button) => button.addEventListener('click', () => changeQty(Number(button.dataset.dec), -1)));
+  document.querySelectorAll('[data-choose]').forEach((button) => button.addEventListener('click', () => openVariant(button.dataset.choose)));
+}
+
+function openVariant(groupKey) {
+  currentGroupKey = groupKey;
+  renderVariant();
+  $('variantModal').classList.remove('hidden');
+}
+
+function renderVariant() {
+  const group = groupItems(items).find((candidate) => candidate.key === currentGroupKey);
+  if (!group) return;
+  $('variantTitle').textContent = group.baseName;
+  $('variantDescription').textContent = group.variants[0].description;
+  $('variantOptions').innerHTML = group.variants.map((variant) => {
+    const qty = cart.get(variant.id) || 0;
+    const label = variant.variantLabel === 'carne artesanal' ? 'Carne artesanal' : 'Carne industrial';
+    return `
+      <div class="variant-row">
+        <div>
+          <strong>${label}</strong>
+          <small>${variant.available ? money(variant.price_cents) : 'Esgotado'}</small>
+        </div>
+        <div class="qty">
+          <button type="button" data-var-dec="${variant.id}" aria-label="Diminuir" ${variant.available ? '' : 'disabled'}>−</button>
+          <strong>${qty}</strong>
+          <button type="button" data-var-inc="${variant.id}" aria-label="Adicionar" ${variant.available ? '' : 'disabled'}>+</button>
+        </div>
+      </div>`;
+  }).join('');
+  document.querySelectorAll('[data-var-inc]').forEach((button) => button.addEventListener('click', () => changeQty(Number(button.dataset.varInc), 1)));
+  document.querySelectorAll('[data-var-dec]').forEach((button) => button.addEventListener('click', () => changeQty(Number(button.dataset.varDec), -1)));
 }
 
 function cartEntries() {
@@ -230,6 +306,7 @@ function changeQty(id, delta) {
   if (next) cart.set(id, next); else cart.delete(id);
   renderItems();
   updateCartBar();
+  if (!$('variantModal').classList.contains('hidden')) renderVariant();
   if (!$('checkout').classList.contains('hidden')) renderCheckout();
 }
 
@@ -345,6 +422,9 @@ $('search').addEventListener('input', renderItems);
 $('cartBar').addEventListener('click', () => { renderCheckout(); $('checkout').classList.remove('hidden'); });
 $('closeCheckout').addEventListener('click', () => $('checkout').classList.add('hidden'));
 $('checkout').addEventListener('click', (event) => { if (event.target === $('checkout')) $('checkout').classList.add('hidden'); });
+$('closeVariant').addEventListener('click', () => $('variantModal').classList.add('hidden'));
+$('doneVariant').addEventListener('click', () => $('variantModal').classList.add('hidden'));
+$('variantModal').addEventListener('click', (event) => { if (event.target === $('variantModal')) $('variantModal').classList.add('hidden'); });
 $('fulfillment').addEventListener('change', renderCheckout);
 $('customerNeighborhood').addEventListener('change', renderCheckout);
 $('cancelEdit').addEventListener('click', resetItemForm);

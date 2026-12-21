@@ -132,3 +132,14 @@ label { font-weight: 700; }
   .admin-actions { justify-content: flex-start; }
   .modal { padding: 8px; }
 }
+
+.price-from { color: var(--muted); font-size: .8rem; font-weight: 700; display: block; }
+.choose-btn { padding: 10px 16px; }
+.variant-question { font-weight: 800; margin-bottom: 4px; }
+.variant-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin: 10px 0;
+  background: var(--panel-2);
+}
+.variant-row small { color: var(--muted); display: block; font-size: 1rem; font-weight: 800; }
+.full-btn { width: 100%; margin-top: 14px; }
