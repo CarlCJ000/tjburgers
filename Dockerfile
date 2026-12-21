@@ -12,5 +12,5 @@ ENV NODE_ENV=production \
     DATABASE_PATH=/data/cardapio.db
 
 EXPOSE 3000
-VOLUME ["/data"]
+# O volume em /data é fornecido pela hospedagem (Railway/Render) ou pelo docker-compose.
 CMD ["node", "server.js"]
