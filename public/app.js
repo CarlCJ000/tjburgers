@@ -97,7 +97,9 @@ document.getElementById('app').innerHTML = `
           </form>
           <div class="panel"><h3>Contas fechadas hoje</h3><div id="closedOrders"></div></div>
           <div class="panel"><h3>Movimentações de hoje</h3><div id="cashMovements"></div></div>
-          <div class="panel"><h3>Histórico do caixa</h3><div id="cashHistory"></div></div>
+          <div class="panel"><h3>Histórico do caixa</h3><div id="cashHistory"></div>
+            <div class="actions wrap-actions"><button id="resetCashToday" class="btn ghost" type="button">Zerar caixa de hoje</button></div>
+          </div>
         </div>
       </div>
     </section>
@@ -892,6 +894,21 @@ $('addTableForm').addEventListener('submit', async (event) => {
   } catch (error) { toast(error.message); }
 });
 
+$('resetCashToday').addEventListener('click', async () => {
+  if (pendingDeleteId !== 'reset-cash') {
+    pendingDeleteId = 'reset-cash';
+    toast('Toque de novo em "Zerar caixa de hoje" para confirmar. Isso apaga as contas fechadas de hoje.');
+    setTimeout(() => { pendingDeleteId = null; }, 6000);
+    return;
+  }
+  pendingDeleteId = null;
+  try {
+    operations = await api('/api/admin/cash/today', { method: 'DELETE' });
+    renderCash();
+    renderTables();
+    toast('Caixa de hoje zerado.');
+  } catch (error) { toast(error.message); }
+});
 $('cashForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   try {

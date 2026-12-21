@@ -482,6 +482,13 @@ async function handleApi(req, res, url) {
       return sendJson(res, 201, getOperations());
     }
 
+    if (req.method === 'DELETE' && url.pathname === '/api/admin/cash/today') {
+      const today = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      db.prepare("DELETE FROM orders WHERE status = 'fechada' AND date(closed_at, '-3 hours') = date(?)").run(today);
+      db.prepare("DELETE FROM cash_movements WHERE date(created_at, '-3 hours') = date(?)").run(today);
+      return sendJson(res, 200, getOperations());
+    }
+
     const cashMatch = url.pathname.match(/^\/api\/admin\/cash\/(\d+)$/);
     if (cashMatch && req.method === 'DELETE') {
       db.prepare('DELETE FROM cash_movements WHERE id = ?').run(Number(cashMatch[1]));
@@ -515,11 +522,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=18">
+  <link rel="stylesheet" href="/styles.css?v=19">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=18"></script>
+  <script src="/app.js?v=19"></script>
 </body>
 </html>`;
 
