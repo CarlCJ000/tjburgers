@@ -72,6 +72,7 @@ document.getElementById('app').innerHTML = `
           <div class="panel">
             <h3>Mesas</h3>
             <p class="muted">Toque numa mesa para fazer o pedido, imprimir a comanda e fechar a conta.</p>
+            <div id="whatsOrders"></div>
             <div id="tablesGrid" class="tables-grid"></div>
             <form id="addTableForm" class="inline-form">
               <label>Nova mesa<input id="newTableNumber" inputmode="numeric" placeholder="Ex.: 11"></label>
@@ -426,6 +427,42 @@ function openOrderForTable(number) {
   return operations?.open_orders.find((order) => order.table_number === number) || null;
 }
 
+
+function renderWhatsOrders() {
+  const box = $('whatsOrders');
+  if (!box || !operations) return;
+  const orders = operations.open_orders.filter((order) => !order.table_number);
+  if (!orders.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <h4 class="picker-category">Pedidos do WhatsApp (${orders.length})</h4>
+    ${orders.map((order) => `
+      <div class="table-menu-group whats-order">
+        <strong>#${order.id} • ${escapeHtml(order.customer_name || 'Cliente')} — ${money(order.total_cents)}</strong>
+        <p class="muted picker-desc">${order.items.map((line) => `${line.qty}× ${escapeHtml(line.name)}`).join('<br>')}</p>
+        ${order.notes ? `<p class="muted picker-desc">${escapeHtml(order.notes)}</p>` : ''}
+        <p class="muted picker-desc">Status: ${order.status}${order.payment_method ? ` • Pagamento: ${escapeHtml(order.payment_method)}` : ''}</p>
+        <div class="actions wrap-actions">
+          <button class="btn ghost" type="button" data-whats-print="${order.id}">Imprimir comanda</button>
+          ${order.status === 'preparando' ? `<button class="btn ghost" type="button" data-whats-ready="${order.id}">Marcar pronta</button>` : ''}
+          <button class="btn primary" type="button" data-whats-close="${order.id}">Fechar e lançar no caixa</button>
+        </div>
+      </div>`).join('')}`;
+  const find = (id) => operations.open_orders.find((order) => order.id === Number(id));
+  box.querySelectorAll('[data-whats-print]').forEach((button) =>
+    button.addEventListener('click', () => printOrder(find(button.dataset.whatsPrint))));
+  box.querySelectorAll('[data-whats-ready]').forEach((button) =>
+    button.addEventListener('click', () => updateOrder(Number(button.dataset.whatsReady), { status: 'pronta' })));
+  box.querySelectorAll('[data-whats-close]').forEach((button) =>
+    button.addEventListener('click', async () => {
+      const order = find(button.dataset.whatsClose);
+      const data = await updateOrder(order.id, {
+        status: 'fechada',
+        payment_method: order.payment_method || 'Pix',
+      });
+      if (data) toast('Pedido do WhatsApp lançado no caixa.');
+    }));
+}
+
 function renderTables() {
   const grid = $('tablesGrid');
   if (!grid) return;
@@ -438,6 +475,7 @@ function renderTables() {
         <small>${order ? `${order.status === 'pronta' ? 'Pronta' : 'Preparando'} • ${money(order.total_cents)}` : 'Livre'}</small>
       </button>`;
   }).join('');
+  renderWhatsOrders();
   grid.querySelectorAll('[data-table]').forEach((button) => button.addEventListener('click', () => {
     selectedTable = Number(button.dataset.table);
     tableCart = new Map();
@@ -893,7 +931,7 @@ $('fulfillment').addEventListener('change', renderCheckout);
 $('customerNeighborhood').addEventListener('change', renderCheckout);
 $('cancelEdit').addEventListener('click', resetItemForm);
 
-$('checkoutForm').addEventListener('submit', (event) => {
+$('checkoutForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const entries = cartEntries();
   if (!entries.length) return toast('Adicione pelo menos um item ao pedido.');
@@ -923,7 +961,27 @@ $('checkoutForm').addEventListener('submit', (event) => {
   if ($('payment').value === 'Pix' && settings.pix_key) lines.push(`Chave Pix da loja: ${settings.pix_key}`);
   if ($('notes').value.trim()) lines.push(`Observações: ${$('notes').value.trim()}`);
 
-  window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+  const whatsappWindow = window.open('', '_blank');
+  try {
+    await api('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer_name: $('customerName').value.trim(),
+        payment_method: $('payment').value,
+        delivery_fee_cents: deliveryUnknown ? 0 : delivery,
+        notes: [
+          $('fulfillment').value === 'Entrega'
+            ? `Entrega: ${$('customerAddress').value.trim()}${zone ? ` — ${zone.name}` : ' — outro bairro (consultar taxa)'}`
+            : 'Retirada no balcão',
+          $('notes').value.trim(),
+        ].filter(Boolean).join(' | '),
+        items: entries.map(({ item, qty }) => ({ item_id: item.id, qty })),
+      }),
+    });
+  } catch { /* se o sistema falhar, o pedido ainda vai pelo WhatsApp */ }
+  const whatsappUrl = `https://wa.me/${whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
+  if (whatsappWindow) whatsappWindow.location = whatsappUrl;
+  else window.location.href = whatsappUrl;
 });
 
 $('loginForm').addEventListener('submit', async (event) => {

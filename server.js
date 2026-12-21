@@ -284,6 +284,18 @@ async function handleApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/health') {
     return sendJson(res, 200, { ok: true });
   }
+  if (req.method === 'POST' && url.pathname === '/api/orders') {
+    const body = await readJson(req);
+    const lines = parseOrderItems(body.items);
+    const deliveryFee = cleanMoneyCents(body.delivery_fee_cents);
+    const result = db.prepare(`
+      INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes, source, delivery_fee_cents, payment_method)
+      VALUES (NULL, ?, ?, ?, 'preparando', ?, 'whatsapp', ?, ?)
+    `).run(cleanText(body.customer_name, 120), JSON.stringify(lines),
+      orderTotal(lines) + deliveryFee, cleanText(body.notes, 500), deliveryFee,
+      cleanText(body.payment_method, 40));
+    return sendJson(res, 201, { ok: true, order_id: Number(result.lastInsertRowid) });
+  }
   if (req.method === 'GET' && url.pathname === '/api/menu') {
     return sendJson(res, 200, { settings: getSettings(), items: getItems() });
   }
@@ -472,11 +484,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=12">
+  <link rel="stylesheet" href="/styles.css?v=13">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>`;
 
