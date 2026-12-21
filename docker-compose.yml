@@ -1,0 +1,16 @@
+services:
+  cardapio:
+    build: .
+    container_name: cardapio-online
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Defina ADMIN_PASSWORD no arquivo .env}
+      SESSION_SECRET: ${SESSION_SECRET:?Defina SESSION_SECRET no arquivo .env}
+      DATABASE_PATH: /data/cardapio.db
+    volumes:
+      - cardapio-data:/data
+
+volumes:
+  cardapio-data:

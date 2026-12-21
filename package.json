@@ -1,0 +1,1 @@
+{"description":"Cardápio online editável com pedido pelo WhatsApp","engines":{"node":">=22.5"},"license":"MIT","main":"server.js","name":"cardapio-online","scripts":{"start":"node --env-file-if-exists=.env server.js"},"version":"1.0.0"}
