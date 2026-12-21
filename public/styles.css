@@ -204,3 +204,70 @@ label { font-weight: 700; }
 .picker-desc { font-size: .88rem; margin: 4px 0 2px; line-height: 1.35; }
 
 .whats-order { margin: 10px 0; border-color: var(--red); }
+
+/* ===== Interface do sistema (garçom/caixa/gerenciador), estilo gestor profissional ===== */
+body.sistema {
+  --panel: #ffffff;
+  --panel-2: #f4f6fb;
+  --red: #d90429;
+  --red-bright: #d90429;
+  --white: #1c2333;
+  --muted: #68738c;
+  --border: #e3e8f2;
+  background: #eef1f7;
+  color: #1c2333;
+}
+body.sistema .hero {
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 14px rgba(28, 35, 51, .07);
+  padding: 16px 0 14px;
+}
+body.sistema .brand-logo { width: 58px; filter: none; }
+body.sistema .eyebrow { color: var(--muted); }
+body.sistema h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); color: #1c2333; }
+body.sistema .subtitle { display: none; }
+body.sistema .tabs {
+  background: #ffffff; border: 1px solid var(--border); border-radius: 14px;
+  padding: 6px; gap: 6px; box-shadow: 0 2px 10px rgba(28,35,51,.06);
+}
+body.sistema .tab {
+  background: transparent; border-color: transparent; color: #3c465e;
+  border-radius: 10px; flex: 1; text-align: center;
+}
+body.sistema .tab.active { background: var(--red); color: #fff; }
+body.sistema .panel,
+body.sistema .cash-card,
+body.sistema .table-menu-group {
+  background: #ffffff; border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(28,35,51,.05); color: #1c2333;
+}
+body.sistema .cash-card.highlight { background: #fff1f3; border-color: #ffc2cc; }
+body.sistema .table-card {
+  background: #ffffff; color: #1c2333; border: 1px solid var(--border);
+  border-radius: 16px; box-shadow: 0 2px 10px rgba(28,35,51,.05);
+}
+body.sistema .table-card.occupied { background: #fff1f3; border-color: var(--red); }
+body.sistema .table-card.selected { outline: 3px solid var(--red); }
+body.sistema input, body.sistema textarea, body.sistema select {
+  background: #ffffff; border: 1px solid var(--border); color: #1c2333; border-radius: 10px;
+}
+body.sistema .btn.primary { background: var(--red); color: #fff; border-color: var(--red); }
+body.sistema .btn.ghost { background: #ffffff; color: #1c2333; border: 1px solid var(--border); }
+body.sistema .variant-row { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; }
+body.sistema .qty button { background: var(--red); color: #fff; border-color: var(--red); }
+body.sistema .picker-category { color: #1c2333; }
+body.sistema .whats-order { border-color: #ffc2cc; }
+.kanban { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 10px 0 18px; }
+.kanban-col {
+  background: rgba(120, 130, 160, .10); border-radius: 16px; padding: 12px;
+  min-height: 90px;
+}
+.kanban-col h5 {
+  margin: 0 0 10px; font-size: .95rem; text-transform: uppercase; letter-spacing: .05em;
+  display: flex; align-items: center; gap: 8px;
+}
+.kanban-count {
+  background: var(--red); color: #fff; border-radius: 999px;
+  padding: 1px 9px; font-size: .8rem;
+}

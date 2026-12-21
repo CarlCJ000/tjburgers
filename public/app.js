@@ -463,9 +463,12 @@ function renderWhatsOrders() {
   if (!box || !operations) return;
   const orders = operations.open_orders.filter((order) => !order.table_number);
   if (!orders.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `
-    <h4 class="picker-category">Pedidos do WhatsApp (${orders.length})</h4>
-    ${orders.map((order) => `
+  const columns = [
+    ['novo', 'Novos'],
+    ['preparando', 'Em preparo'],
+    ['pronta', 'Prontos'],
+  ];
+  const card = (order) => `
       <div class="table-menu-group whats-order">
         <strong>#${order.id} • ${escapeHtml(order.customer_name || 'Cliente')} — ${money(order.total_cents)}</strong>
         <p class="muted picker-desc">${order.items.map((line) => `${line.qty}× ${escapeHtml(line.name)}`).join('<br>')}</p>
@@ -477,7 +480,18 @@ function renderWhatsOrders() {
           ${order.status === 'preparando' ? `<button class="btn ghost" type="button" data-whats-ready="${order.id}">Marcar pronta</button>` : ''}
           <button class="btn primary" type="button" data-whats-close="${order.id}">Fechar e lançar no caixa</button>
         </div>
-      </div>`).join('')}`;
+      </div>`;
+  box.innerHTML = `
+    <h4 class="picker-category">Gestor de pedidos — WhatsApp (${orders.length})</h4>
+    <div class="kanban">
+      ${columns.map(([status, label]) => {
+        const list = orders.filter((order) => order.status === status);
+        return `<div class="kanban-col">
+          <h5>${label} <span class="kanban-count">${list.length}</span></h5>
+          ${list.length ? list.map(card).join('') : '<p class="muted">Nenhum pedido aqui.</p>'}
+        </div>`;
+      }).join('')}
+    </div>`;
   const find = (id) => operations.open_orders.find((order) => order.id === Number(id));
   box.querySelectorAll('[data-whats-print]').forEach((button) =>
     button.addEventListener('click', () => printOrder(find(button.dataset.whatsPrint))));
@@ -893,6 +907,7 @@ if (!sistemaMode) {
   $('tabAdmin').classList.add('hidden');
   document.querySelector('.tabs').classList.add('hidden');
 } else {
+  document.body.classList.add('sistema');
   $('tabMenu').classList.add('hidden');
   $('tabAdmin').textContent = 'Gerenciador';
 }
