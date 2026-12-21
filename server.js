@@ -70,6 +70,10 @@ if (!db.prepare('SELECT COUNT(*) AS total FROM dining_tables').get().total) {
   const insertTable = db.prepare('INSERT OR IGNORE INTO dining_tables (number) VALUES (?)');
   for (let number = 1; number <= 10; number += 1) insertTable.run(number);
 }
+// Migração: origem da venda e taxa de entrega nos pedidos.
+const orderColumns = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+if (!orderColumns.includes('source')) db.exec("ALTER TABLE orders ADD COLUMN source TEXT NOT NULL DEFAULT 'mesa'");
+if (!orderColumns.includes('delivery_fee_cents')) db.exec('ALTER TABLE orders ADD COLUMN delivery_fee_cents INTEGER NOT NULL DEFAULT 0');
 // Migração para bancos criados antes das taxas por bairro.
 const settingsColumns = db.prepare('PRAGMA table_info(settings)').all().map((c) => c.name);
 if (!settingsColumns.includes('delivery_zones')) {
@@ -367,10 +371,19 @@ async function handleApi(req, res, url) {
         return sendJson(res, 400, { error: 'Mesa inválida.' });
       }
       const lines = parseOrderItems(body.items);
+      const source = ['mesa', 'whatsapp', 'balcao'].includes(body.source) ? body.source : 'mesa';
+      const deliveryFee = cleanMoneyCents(body.delivery_fee_cents);
+      const closed = body.status === 'fechada';
+      const payment = cleanText(body.payment_method, 40);
+      if (closed && !payment) {
+        return sendJson(res, 400, { error: 'Informe a forma de pagamento da venda.' });
+      }
       const result = db.prepare(`
-        INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes)
-        VALUES (?, ?, ?, ?, 'preparando', ?)
-      `).run(tableNumber, cleanText(body.customer_name, 120), JSON.stringify(lines), orderTotal(lines), cleanText(body.notes, 300));
+        INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes, source, delivery_fee_cents, payment_method, closed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
+      `).run(tableNumber, cleanText(body.customer_name, 120), JSON.stringify(lines),
+        orderTotal(lines) + deliveryFee, closed ? 'fechada' : 'preparando',
+        cleanText(body.notes, 300), source, deliveryFee, payment, closed ? 1 : 0);
       const order = serializeOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(result.lastInsertRowid)));
       return sendJson(res, 201, { order, ...getOperations() });
     }
@@ -459,11 +472,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=10">
+  <link rel="stylesheet" href="/styles.css?v=11">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=10"></script>
+  <script src="/app.js?v=11"></script>
 </body>
 </html>`;
 

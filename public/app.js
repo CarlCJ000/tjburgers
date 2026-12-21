@@ -86,6 +86,20 @@ document.getElementById('app').innerHTML = `
             <h3>Caixa de hoje</h3>
             <div id="cashSummary" class="cash-summary"></div>
           </div>
+          <div class="panel">
+            <h3>Registrar venda (WhatsApp ou balcão)</h3>
+            <p class="muted">Monte o pedido que chegou pelo WhatsApp e registre: entra direto nas vendas e no caixa de hoje.</p>
+            <div id="saleMenu" class="table-menu"></div>
+            <form id="saleForm" class="grid">
+              <label>Origem<select id="saleSource"><option value="whatsapp">WhatsApp</option><option value="balcao">Balcão</option></select></label>
+              <label>Nome do cliente<input id="saleCustomer" maxlength="120"></label>
+              <label>Taxa de entrega (R$)<input id="saleFee" inputmode="decimal" placeholder="0,00"></label>
+              <label>Pagamento<select id="salePayment"><option>Pix</option><option>Cartão</option><option>Dinheiro</option></select></label>
+              <label class="full">Observações<input id="saleNotes" maxlength="300" placeholder="Ex.: bairro, endereço, sem cebola"></label>
+              <div class="full totals"><div class="grand"><span>Total da venda</span><span id="saleTotal">R$ 0,00</span></div></div>
+              <button class="btn primary full" type="submit">Registrar venda no caixa</button>
+            </form>
+          </div>
           <form id="cashForm" class="panel grid">
             <h3>Movimentação manual</h3>
             <label>Tipo<select id="cashType"><option value="entrada">Entrada</option><option value="saida">Saída / sangria</option></select></label>
@@ -145,6 +159,7 @@ let operations = null;
 let selectedTable = null;
 let tableCart = new Map();
 let pendingView = null;
+let saleCart = new Map();
 
 const money = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -578,6 +593,7 @@ function printOrder(order) {
       <hr>
       ${order.items.map((line) => `<div class="receipt-line"><span>${line.qty}× ${escapeHtml(line.name)}</span><span>${money(line.price_cents * line.qty)}</span></div>`).join('')}
       <hr>
+      ${order.delivery_fee_cents ? `<div class="receipt-line"><span>Taxa de entrega</span><span>${money(order.delivery_fee_cents)}</span></div>` : ''}
       <div class="receipt-line receipt-total"><span>TOTAL</span><span>${money(order.total_cents)}</span></div>
       ${order.notes ? `<p>Obs.: ${escapeHtml(order.notes)}</p>` : ''}
       ${order.status === 'fechada' ? `<p>Pagamento: ${escapeHtml(order.payment_method)}</p>` : ''}
@@ -586,10 +602,58 @@ function printOrder(order) {
   window.print();
 }
 
+
+function saleCartTotal() {
+  const itemsTotal = [...saleCart.entries()].reduce((sum, [id, qty]) => {
+    const item = items.find((candidate) => candidate.id === id);
+    return sum + (item ? item.price_cents * qty : 0);
+  }, 0);
+  return itemsTotal + parsePriceToCents($('saleFee')?.value || '0');
+}
+
+function renderSaleMenu() {
+  const box = $('saleMenu');
+  if (!box) return;
+  const groups = groupItems(items.filter((item) => item.available));
+  box.innerHTML = groups.map((group) => `
+    <div class="table-menu-group">
+      <strong>${escapeHtml(group.baseName)}</strong>
+      ${group.variants.map((variant) => {
+        const qty = saleCart.get(variant.id) || 0;
+        const label = variant.variantLabel
+          ? (variant.variantLabel === 'carne artesanal' ? 'Artesanal' : 'Industrial')
+          : money(variant.price_cents);
+        return `
+          <div class="variant-row compact">
+            <div><span>${label}</span><small>${money(variant.price_cents)}</small></div>
+            <div class="qty">
+              <button type="button" data-sale-dec="${variant.id}" aria-label="Diminuir">−</button>
+              <strong>${qty}</strong>
+              <button type="button" data-sale-inc="${variant.id}" aria-label="Adicionar">+</button>
+            </div>
+          </div>`;
+      }).join('')}
+    </div>`).join('');
+  box.querySelectorAll('[data-sale-inc]').forEach((button) => button.addEventListener('click', () => {
+    const id = Number(button.dataset.saleInc);
+    saleCart.set(id, (saleCart.get(id) || 0) + 1);
+    renderSaleMenu();
+  }));
+  box.querySelectorAll('[data-sale-dec]').forEach((button) => button.addEventListener('click', () => {
+    const id = Number(button.dataset.saleDec);
+    const next = Math.max(0, (saleCart.get(id) || 0) - 1);
+    if (next) saleCart.set(id, next); else saleCart.delete(id);
+    renderSaleMenu();
+  }));
+  const total = $('saleTotal');
+  if (total) total.textContent = money(saleCartTotal());
+}
+
 function renderCash() {
   const summary = $('cashSummary');
   if (!summary) return;
   if (!operations) { summary.innerHTML = '<p>Faça login para ver o caixa.</p>'; return; }
+  renderSaleMenu();
   const cash = operations.cash;
   const payments = Object.entries(cash.by_payment)
     .map(([method, cents]) => `<div><span>${escapeHtml(method)}</span><strong>${money(cents)}</strong></div>`)
@@ -607,7 +671,7 @@ function renderCash() {
   $('closedOrders').innerHTML = operations.closed_today.length
     ? operations.closed_today.map((order) => `
         <div class="cart-line">
-          <span>#${order.id}${order.table_number ? ` • Mesa ${order.table_number}` : ''} • ${escapeHtml(order.payment_method || '')}</span>
+          <span>#${order.id}${order.table_number ? ` • Mesa ${order.table_number}` : order.source === 'whatsapp' ? ' • WhatsApp' : order.source === 'balcao' ? ' • Balcão' : ''}${order.customer_name ? ` • ${escapeHtml(order.customer_name)}` : ''} • ${escapeHtml(order.payment_method || '')}</span>
           <strong>${money(order.total_cents)}</strong>
         </div>`).join('')
     : '<p class="muted">Nenhuma conta fechada hoje ainda.</p>';
@@ -758,6 +822,34 @@ $('addTableForm').addEventListener('submit', async (event) => {
     $('newTableNumber').value = '';
     renderTables();
     toast('Mesa adicionada.');
+  } catch (error) { toast(error.message); }
+});
+$('saleFee').addEventListener('input', () => { $('saleTotal').textContent = money(saleCartTotal()); });
+$('saleForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const lines = [...saleCart.entries()].map(([item_id, qty]) => ({ item_id, qty }));
+  if (!lines.length) return toast('Escolha pelo menos um item da venda.');
+  try {
+    const data = await api('/api/admin/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        source: $('saleSource').value,
+        status: 'fechada',
+        customer_name: $('saleCustomer').value,
+        notes: $('saleNotes').value,
+        delivery_fee_cents: parsePriceToCents($('saleFee').value || '0'),
+        payment_method: $('salePayment').value,
+        items: lines,
+      }),
+    });
+    operations = data;
+    saleCart = new Map();
+    $('saleCustomer').value = '';
+    $('saleNotes').value = '';
+    $('saleFee').value = '';
+    renderCash();
+    toast('Venda registrada no caixa.');
+    printOrder(data.order);
   } catch (error) { toast(error.message); }
 });
 $('cashForm').addEventListener('submit', async (event) => {
