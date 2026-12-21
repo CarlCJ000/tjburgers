@@ -933,14 +933,13 @@ const sistemaParam = new URLSearchParams(location.search).get('sistema');
 if (sistemaParam === '1') localStorage.setItem('tj-sistema', '1');
 if (sistemaParam === '0') localStorage.removeItem('tj-sistema');
 const sistemaMode = localStorage.getItem('tj-sistema') === '1';
-document.body.classList.add('sistema');
 if (!sistemaMode) {
   $('tabTables').classList.add('hidden');
   $('tabCash').classList.add('hidden');
   $('tabAdmin').classList.add('hidden');
   document.querySelector('.tabs').classList.add('hidden');
 } else {
-  document.body.classList.add('garcom');
+  document.body.classList.add('sistema', 'garcom');
   $('tabMenu').classList.add('hidden');
   $('tabAdmin').textContent = 'Gerenciador';
 }
