@@ -778,6 +778,18 @@ $('cashForm').addEventListener('submit', async (event) => {
   } catch (error) { toast(error.message); }
 });
 document.querySelector('main').append($('adminTablesSection'), $('adminCashSection'));
+// Cliente do WhatsApp vê só o cardápio. O sistema (mesas, caixa, gerenciar)
+// só aparece no aparelho da loja, abrindo o link com ?sistema=1 uma vez.
+const sistemaParam = new URLSearchParams(location.search).get('sistema');
+if (sistemaParam === '1') localStorage.setItem('tj-sistema', '1');
+if (sistemaParam === '0') localStorage.removeItem('tj-sistema');
+const sistemaMode = localStorage.getItem('tj-sistema') === '1';
+if (!sistemaMode) {
+  $('tabTables').classList.add('hidden');
+  $('tabCash').classList.add('hidden');
+  $('tabAdmin').classList.add('hidden');
+  document.querySelector('.tabs').classList.add('hidden');
+}
 $('tabMenu').addEventListener('click', () => showView('menu'));
 $('tabTables').addEventListener('click', () => showView('tables'));
 $('tabCash').addEventListener('click', () => showView('cash'));
