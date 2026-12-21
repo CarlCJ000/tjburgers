@@ -12,6 +12,8 @@ document.getElementById('app').innerHTML = `
     <p class="subtitle">Escolha seus itens e envie o pedido pelo WhatsApp.</p>
     <nav class="tabs" aria-label="Áreas do cardápio">
       <button id="tabMenu" class="tab active" type="button">Cardápio</button>
+      <button id="tabTables" class="tab" type="button">Mesas</button>
+      <button id="tabCash" class="tab" type="button">Caixa</button>
       <button id="tabAdmin" class="tab" type="button">Gerenciar</button>
     </nav>
   </div></header>
@@ -35,12 +37,7 @@ document.getElementById('app').innerHTML = `
       </div>
 
       <div id="adminBox" class="hidden">
-        <div class="admin-head"><h2>Gerenciar</h2><button id="logout" class="btn ghost" type="button">Sair</button></div>
-        <nav class="tabs admin-tabs" aria-label="Áreas de gerenciamento">
-          <button id="adminTabMenu" class="tab active" type="button">Cardápio</button>
-          <button id="adminTabTables" class="tab" type="button">Mesas</button>
-          <button id="adminTabCash" class="tab" type="button">Caixa</button>
-        </nav>
+        <div class="admin-head"><h2>Gerenciar cardápio</h2><button id="logout" class="btn ghost" type="button">Sair</button></div>
         <div id="adminMenuSection">
 
         <form id="settingsForm" class="panel grid">
@@ -147,6 +144,7 @@ let pendingDeleteId = null;
 let operations = null;
 let selectedTable = null;
 let tableCart = new Map();
+let pendingView = null;
 
 const money = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -631,21 +629,45 @@ function renderCash() {
 }
 
 function showAdminSection(section) {
-  $('adminMenuSection').classList.toggle('hidden', section !== 'menu');
+  $('menuView').classList.add('hidden');
+  $('adminView').classList.add('hidden');
   $('adminTablesSection').classList.toggle('hidden', section !== 'tables');
   $('adminCashSection').classList.toggle('hidden', section !== 'cash');
-  $('adminTabMenu').classList.toggle('active', section === 'menu');
-  $('adminTabTables').classList.toggle('active', section === 'tables');
-  $('adminTabCash').classList.toggle('active', section === 'cash');
-  if (section !== 'menu') loadOperations();
+  loadOperations();
 }
 
-function showView(admin) {
-  $('menuView').classList.toggle('hidden', admin);
-  $('adminView').classList.toggle('hidden', !admin);
-  $('tabMenu').classList.toggle('active', !admin);
-  $('tabAdmin').classList.toggle('active', admin);
-  if (admin) checkAdmin();
+async function showView(mode) {
+  if (mode === true) mode = 'admin';
+  if (mode === false) mode = 'menu';
+  $('tabMenu').classList.toggle('active', mode === 'menu');
+  $('tabTables').classList.toggle('active', mode === 'tables');
+  $('tabCash').classList.toggle('active', mode === 'cash');
+  $('tabAdmin').classList.toggle('active', mode === 'admin');
+  if (mode === 'menu') {
+    $('menuView').classList.remove('hidden');
+    $('adminView').classList.add('hidden');
+    $('adminTablesSection').classList.add('hidden');
+    $('adminCashSection').classList.add('hidden');
+    return;
+  }
+  await checkAdmin();
+  if (!isAdmin) {
+    pendingView = mode;
+    $('menuView').classList.add('hidden');
+    $('adminView').classList.remove('hidden');
+    $('adminTablesSection').classList.add('hidden');
+    $('adminCashSection').classList.add('hidden');
+    toast('Entre com a senha para acessar.');
+    return;
+  }
+  if (mode === 'admin') {
+    $('menuView').classList.add('hidden');
+    $('adminView').classList.remove('hidden');
+    $('adminTablesSection').classList.add('hidden');
+    $('adminCashSection').classList.add('hidden');
+  } else {
+    showAdminSection(mode);
+  }
 }
 
 async function checkAdmin() {
@@ -726,9 +748,6 @@ async function deleteItem(id) {
   } catch (error) { toast(error.message); }
 }
 
-$('adminTabMenu').addEventListener('click', () => showAdminSection('menu'));
-$('adminTabTables').addEventListener('click', () => showAdminSection('tables'));
-$('adminTabCash').addEventListener('click', () => showAdminSection('cash'));
 $('addTableForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
@@ -758,8 +777,11 @@ $('cashForm').addEventListener('submit', async (event) => {
     toast('Movimentação lançada no caixa.');
   } catch (error) { toast(error.message); }
 });
-$('tabMenu').addEventListener('click', () => showView(false));
-$('tabAdmin').addEventListener('click', () => showView(true));
+document.querySelector('main').append($('adminTablesSection'), $('adminCashSection'));
+$('tabMenu').addEventListener('click', () => showView('menu'));
+$('tabTables').addEventListener('click', () => showView('tables'));
+$('tabCash').addEventListener('click', () => showView('cash'));
+$('tabAdmin').addEventListener('click', () => showView('admin'));
 $('search').addEventListener('input', renderItems);
 $('cartBar').addEventListener('click', () => { renderCheckout(); $('checkout').classList.remove('hidden'); });
 $('closeCheckout').addEventListener('click', () => $('checkout').classList.add('hidden'));
@@ -813,7 +835,8 @@ $('loginForm').addEventListener('submit', async (event) => {
     });
     $('adminPassword').value = '';
     await checkAdmin();
-    toast('Login feito. Agora você pode gerenciar o cardápio.');
+    toast('Login feito.');
+    if (pendingView) { const target = pendingView; pendingView = null; showView(target); }
   } catch (error) { toast(error.message); }
 });
 
