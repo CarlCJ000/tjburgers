@@ -196,3 +196,9 @@ label { font-weight: 700; }
   .tabs { gap: 6px; }
   .tab { padding: 9px 13px; font-size: .92rem; }
 }
+
+.picker-category {
+  grid-column: 1 / -1; color: var(--red); text-transform: uppercase;
+  letter-spacing: .06em; margin: 10px 0 0; font-size: 1rem;
+}
+.picker-desc { font-size: .88rem; margin: 4px 0 2px; line-height: 1.35; }

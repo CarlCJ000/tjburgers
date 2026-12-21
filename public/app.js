@@ -454,6 +454,38 @@ function tableCartTotal() {
   }, 0);
 }
 
+
+function pickerMenuHtml(cart, prefix) {
+  const groups = groupItems(items.filter((item) => item.available));
+  let lastCategory = null;
+  return groups.map((group) => {
+    const heading = group.category !== lastCategory
+      ? `<h4 class="picker-category">${escapeHtml(group.category)}</h4>` : '';
+    lastCategory = group.category;
+    const description = group.variants.find((variant) => variant.description)?.description || '';
+    return `${heading}
+      <div class="table-menu-group">
+        <strong>${escapeHtml(group.baseName)}</strong>
+        ${description ? `<p class="muted picker-desc">${escapeHtml(description)}</p>` : ''}
+        ${group.variants.map((variant) => {
+          const qty = cart.get(variant.id) || 0;
+          const label = variant.variantLabel
+            ? (variant.variantLabel === 'carne artesanal' ? 'Carne artesanal' : 'Carne industrial')
+            : 'Adicionar';
+          return `
+            <div class="variant-row compact">
+              <div><span>${label}</span><small>${money(variant.price_cents)}</small></div>
+              <div class="qty">
+                <button type="button" data-${prefix}-dec="${variant.id}" aria-label="Diminuir">−</button>
+                <strong>${qty}</strong>
+                <button type="button" data-${prefix}-inc="${variant.id}" aria-label="Adicionar">+</button>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }).join('');
+}
+
 function renderTableDetail() {
   const box = $('tableDetail');
   if (!box) return;
@@ -481,27 +513,7 @@ function renderTableDetail() {
         <button class="btn primary" type="submit">Fechar conta</button>
       </form>
       <h4>Adicionar mais itens</h4>` : '<h4>Fazer pedido da mesa</h4>'}
-    <div class="table-menu">
-      ${groups.map((group) => `
-        <div class="table-menu-group">
-          <strong>${escapeHtml(group.baseName)}</strong>
-          ${group.variants.map((variant) => {
-            const qty = tableCart.get(variant.id) || 0;
-            const label = variant.variantLabel
-              ? (variant.variantLabel === 'carne artesanal' ? 'Artesanal' : 'Industrial')
-              : money(variant.price_cents);
-            return `
-              <div class="variant-row compact">
-                <div><span>${label}</span><small>${money(variant.price_cents)}</small></div>
-                <div class="qty">
-                  <button type="button" data-table-dec="${variant.id}" aria-label="Diminuir">−</button>
-                  <strong>${qty}</strong>
-                  <button type="button" data-table-inc="${variant.id}" aria-label="Adicionar">+</button>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>`).join('')}
-    </div>
+    <div class="table-menu">${pickerMenuHtml(tableCart, 'table')}</div>
     <form id="tableOrderForm" class="grid">
       <label>Nome do cliente (opcional)<input id="tableCustomer" maxlength="120"></label>
       <label>Observações<input id="tableNotes" maxlength="300" placeholder="Ex.: sem cebola, ponto da carne"></label>
@@ -614,26 +626,7 @@ function saleCartTotal() {
 function renderSaleMenu() {
   const box = $('saleMenu');
   if (!box) return;
-  const groups = groupItems(items.filter((item) => item.available));
-  box.innerHTML = groups.map((group) => `
-    <div class="table-menu-group">
-      <strong>${escapeHtml(group.baseName)}</strong>
-      ${group.variants.map((variant) => {
-        const qty = saleCart.get(variant.id) || 0;
-        const label = variant.variantLabel
-          ? (variant.variantLabel === 'carne artesanal' ? 'Artesanal' : 'Industrial')
-          : money(variant.price_cents);
-        return `
-          <div class="variant-row compact">
-            <div><span>${label}</span><small>${money(variant.price_cents)}</small></div>
-            <div class="qty">
-              <button type="button" data-sale-dec="${variant.id}" aria-label="Diminuir">−</button>
-              <strong>${qty}</strong>
-              <button type="button" data-sale-inc="${variant.id}" aria-label="Adicionar">+</button>
-            </div>
-          </div>`;
-      }).join('')}
-    </div>`).join('');
+  box.innerHTML = pickerMenuHtml(saleCart, 'sale');
   box.querySelectorAll('[data-sale-inc]').forEach((button) => button.addEventListener('click', () => {
     const id = Number(button.dataset.saleInc);
     saleCart.set(id, (saleCart.get(id) || 0) + 1);
@@ -881,6 +874,9 @@ if (!sistemaMode) {
   $('tabCash').classList.add('hidden');
   $('tabAdmin').classList.add('hidden');
   document.querySelector('.tabs').classList.add('hidden');
+} else {
+  $('tabMenu').classList.add('hidden');
+  $('tabAdmin').textContent = 'Gerenciador';
 }
 $('tabMenu').addEventListener('click', () => showView('menu'));
 $('tabTables').addEventListener('click', () => showView('tables'));
@@ -994,4 +990,6 @@ $('itemForm').addEventListener('submit', async (event) => {
   } catch (error) { toast(error.message); }
 });
 
-loadMenu().catch((error) => toast(error.message));
+loadMenu()
+  .then(() => { if (sistemaMode) showView('tables'); })
+  .catch((error) => toast(error.message));
