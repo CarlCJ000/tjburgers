@@ -150,7 +150,10 @@ async function loadMenu() {
 }
 
 function renderCategories() {
-  const categories = ['Todos', ...new Set(items.map((item) => item.category || 'Cardápio'))];
+  const categoryOrder = { 'Hambúrgueres': 0, 'Combos': 1, 'Batatas': 2, 'Açaí': 3 };
+  const categories = ['Todos', ...new Set(items.map((item) => item.category || 'Cardápio'))]
+    .sort((x, y) => (x === 'Todos' ? -1 : y === 'Todos' ? 1
+      : (categoryOrder[x] ?? 4) - (categoryOrder[y] ?? 4) || x.localeCompare(y, 'pt-BR')));
   if (!categories.includes(activeCategory)) activeCategory = 'Todos';
   $('categories').innerHTML = categories.map((category) => `
     <button type="button" class="chip ${category === activeCategory ? 'active' : ''}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>
@@ -180,7 +183,20 @@ function groupItems(list) {
     group.variants.sort((x, y) => x.price_cents - y.price_cents);
     group.isVariantGroup = group.variants.length > 1 && group.variants.every((v) => v.variantLabel);
   }
-  return [...groups.values()];
+  const categoryOrder = { 'Hambúrgueres': 0, 'Combos': 1, 'Batatas': 2, 'Açaí': 3 };
+  const nameOrder = [
+    'Classic Burger', 'Bacon Prime', 'Americano', 'X Calabresa', 'X Frango', 'Big Monstro', 'Onion BBQ',
+    'Combo Classic', 'Combo Dupla Perfeita', 'Combo Família',
+    'Batata Grande', 'Batata Pequena', 'Batata Mini',
+  ];
+  const rank = (list, value, fallback) => {
+    const index = list.indexOf(value);
+    return index === -1 ? fallback : index;
+  };
+  return [...groups.values()].sort((x, y) =>
+    (categoryOrder[x.category] ?? 4) - (categoryOrder[y.category] ?? 4)
+    || rank(nameOrder, x.baseName, 99) - rank(nameOrder, y.baseName, 99)
+    || x.baseName.localeCompare(y.baseName, 'pt-BR'));
 }
 
 function renderItems() {
