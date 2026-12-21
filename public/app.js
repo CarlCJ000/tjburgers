@@ -2,8 +2,13 @@
 
 document.getElementById('app').innerHTML = `
   <header class="hero"><div class="wrap">
-    <p class="eyebrow">Cardápio online</p>
-    <h1 id="storeName">Meu Cardápio</h1>
+    <div class="brand">
+      <img class="brand-logo" src="/logo.png" alt="Logo da loja">
+      <div>
+        <p class="eyebrow">Cardápio online</p>
+        <h1 id="storeName">Meu Cardápio</h1>
+      </div>
+    </div>
     <p class="subtitle">Escolha seus itens e envie o pedido pelo WhatsApp.</p>
     <nav class="tabs" aria-label="Áreas do cardápio">
       <button id="tabMenu" class="tab active" type="button">Cardápio</button>
