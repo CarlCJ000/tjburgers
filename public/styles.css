@@ -271,3 +271,6 @@ body.sistema .whats-order { border-color: #ffc2cc; }
   background: var(--red); color: #fff; border-radius: 999px;
   padding: 1px 9px; font-size: .8rem;
 }
+
+body.sistema .totals > div { background: var(--panel-2); color: #1c2333; }
+body.sistema .cart-line { color: #1c2333; }

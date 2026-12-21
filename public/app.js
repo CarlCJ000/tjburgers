@@ -462,7 +462,6 @@ function renderWhatsOrders() {
   const box = $('whatsOrders');
   if (!box || !operations) return;
   const orders = operations.open_orders.filter((order) => !order.table_number);
-  if (!orders.length) { box.innerHTML = ''; return; }
   const columns = [
     ['novo', 'Novos'],
     ['preparando', 'Em preparo'],
