@@ -293,7 +293,7 @@ function renderItems() {
       : money(first.price_cents);
     return `
       <article class="card">
-        ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(group.baseName)}" loading="lazy">` : ''}
+        ${image ? `<img data-item="${escapeHtml(group.baseName)}" src="${escapeHtml(image)}" alt="${escapeHtml(group.baseName)}" loading="lazy">` : ''}
         <div class="card-body">
           <div class="category-label">${escapeHtml(group.category)}</div>
           <h3>${escapeHtml(group.baseName)}</h3>
@@ -566,7 +566,7 @@ function pickerMenuHtml(cart, prefix) {
     const description = group.variants.find((variant) => variant.description)?.description || '';
     return `${heading}
       <div class="table-menu-group">
-        ${itemImage(group) ? `<img class="picker-photo" src="${itemImage(group)}" alt="${escapeHtml(group.baseName)}">` : ''}
+        ${itemImage(group) ? `<img class="picker-photo" data-item="${escapeHtml(group.baseName)}" src="${itemImage(group)}" alt="${escapeHtml(group.baseName)}">` : ''}
         <strong>${escapeHtml(group.baseName)}</strong>
         ${description ? `<p class="muted picker-desc">${escapeHtml(description)}</p>` : ''}
         ${group.variants.map((variant) => {
