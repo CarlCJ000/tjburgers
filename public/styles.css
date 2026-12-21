@@ -287,3 +287,5 @@ body.sistema .chip.active { background: var(--red); color: #fff; border-color: v
 body.sistema .cart-bar, body.sistema .checkout, body.sistema .panel { color: #1c2333; }
 
 .picker-photo { width: 100%; height: 150px; object-fit: cover; border-radius: 12px; margin-bottom: 8px; }
+.card img { height: 210px; object-position: center 68%; }
+.picker-photo { height: 180px; object-position: center 68%; }
