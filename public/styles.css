@@ -274,3 +274,14 @@ body.sistema .whats-order { border-color: #ffc2cc; }
 
 body.sistema .totals > div { background: var(--panel-2); color: #1c2333; }
 body.sistema .cart-line { color: #1c2333; }
+
+/* Cardápio do cliente no mesmo visual claro do sistema */
+body.sistema:not(.garcom) .subtitle { display: block; }
+body.sistema:not(.garcom) .brand-logo { width: 92px; }
+body.sistema .menu-card, body.sistema .card, body.sistema .item-card {
+  background: #ffffff; border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(28,35,51,.05); color: #1c2333;
+}
+body.sistema .chip { background: #ffffff; color: #3c465e; border: 1px solid var(--border); }
+body.sistema .chip.active { background: var(--red); color: #fff; border-color: var(--red); }
+body.sistema .cart-bar, body.sistema .checkout, body.sistema .panel { color: #1c2333; }
