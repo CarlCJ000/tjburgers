@@ -72,6 +72,7 @@ document.getElementById('app').innerHTML = `
           <div class="panel">
             <h3>Mesas</h3>
             <p class="muted">Toque numa mesa para fazer o pedido, imprimir a comanda e fechar a conta.</p>
+            <div id="opsSummary" class="cash-cards"></div>
             <div id="whatsOrders"></div>
             <div id="tablesGrid" class="tables-grid"></div>
             <form id="addTableForm" class="inline-form">
@@ -413,6 +414,50 @@ function openOrderForTable(number) {
 }
 
 
+
+function renderOpsSummary() {
+  const box = $('opsSummary');
+  if (!box || !operations) return;
+  const occupied = operations.tables.filter((table) => openOrderForTable(table.number)).length;
+  const whats = operations.open_orders.filter((order) => !order.table_number).length;
+  box.innerHTML = `
+    <div class="cash-card"><small>Vendas de hoje</small><strong>${money(operations.cash.sales_cents)}</strong></div>
+    <div class="cash-card"><small>Pedidos do WhatsApp aguardando</small><strong>${whats}</strong></div>
+    <div class="cash-card"><small>Mesas ocupadas</small><strong>${occupied} de ${operations.tables.length}</strong></div>
+    <div class="cash-card"><small>Contas fechadas hoje</small><strong>${operations.closed_today.length}</strong></div>`;
+  const tab = $('tabTables');
+  if (tab) tab.textContent = whats ? `Mesas (${whats})` : 'Mesas';
+}
+
+let knownWhatsIds = null;
+function beepNewOrder() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25].forEach((delay) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.value = 0.15;
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.18);
+    });
+  } catch { /* sem som, segue o aviso na tela */ }
+}
+
+async function refreshOperations() {
+  if (!sistemaMode || !isAdmin) return;
+  const before = knownWhatsIds;
+  await loadOperations();
+  if (!operations) return;
+  const ids = operations.open_orders.filter((order) => !order.table_number).map((order) => order.id);
+  if (before && ids.some((id) => !before.includes(id))) {
+    beepNewOrder();
+    toast('Novo pedido do WhatsApp chegou!');
+  }
+  knownWhatsIds = ids;
+}
+
 function renderWhatsOrders() {
   const box = $('whatsOrders');
   if (!box || !operations) return;
@@ -425,9 +470,10 @@ function renderWhatsOrders() {
         <strong>#${order.id} • ${escapeHtml(order.customer_name || 'Cliente')} — ${money(order.total_cents)}</strong>
         <p class="muted picker-desc">${order.items.map((line) => `${line.qty}× ${escapeHtml(line.name)}`).join('<br>')}</p>
         ${order.notes ? `<p class="muted picker-desc">${escapeHtml(order.notes)}</p>` : ''}
-        <p class="muted picker-desc">Status: ${order.status}${order.payment_method ? ` • Pagamento: ${escapeHtml(order.payment_method)}` : ''}</p>
+        <p class="muted picker-desc">Status: <strong>${order.status === 'novo' ? 'NOVO' : order.status}</strong>${order.payment_method ? ` • Pagamento: ${escapeHtml(order.payment_method)}` : ''}</p>
         <div class="actions wrap-actions">
           <button class="btn ghost" type="button" data-whats-print="${order.id}">Imprimir comanda</button>
+          ${order.status === 'novo' ? `<button class="btn ghost" type="button" data-whats-accept="${order.id}">Aceitar e preparar</button>` : ''}
           ${order.status === 'preparando' ? `<button class="btn ghost" type="button" data-whats-ready="${order.id}">Marcar pronta</button>` : ''}
           <button class="btn primary" type="button" data-whats-close="${order.id}">Fechar e lançar no caixa</button>
         </div>
@@ -435,6 +481,8 @@ function renderWhatsOrders() {
   const find = (id) => operations.open_orders.find((order) => order.id === Number(id));
   box.querySelectorAll('[data-whats-print]').forEach((button) =>
     button.addEventListener('click', () => printOrder(find(button.dataset.whatsPrint))));
+  box.querySelectorAll('[data-whats-accept]').forEach((button) =>
+    button.addEventListener('click', () => updateOrder(Number(button.dataset.whatsAccept), { status: 'preparando' })));
   box.querySelectorAll('[data-whats-ready]').forEach((button) =>
     button.addEventListener('click', () => updateOrder(Number(button.dataset.whatsReady), { status: 'pronta' })));
   box.querySelectorAll('[data-whats-close]').forEach((button) =>
@@ -460,6 +508,7 @@ function renderTables() {
         <small>${order ? `${order.status === 'pronta' ? 'Pronta' : 'Preparando'} • ${money(order.total_cents)}` : 'Livre'}</small>
       </button>`;
   }).join('');
+  renderOpsSummary();
   renderWhatsOrders();
   grid.querySelectorAll('[data-table]').forEach((button) => button.addEventListener('click', () => {
     selectedTable = Number(button.dataset.table);
@@ -980,5 +1029,10 @@ $('itemForm').addEventListener('submit', async (event) => {
 });
 
 loadMenu()
-  .then(() => { if (sistemaMode) showView('tables'); })
+  .then(() => {
+    if (sistemaMode) {
+      showView('tables');
+      setInterval(refreshOperations, 15000);
+    }
+  })
   .catch((error) => toast(error.message));

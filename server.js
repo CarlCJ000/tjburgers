@@ -197,7 +197,7 @@ function serializeOrder(row) {
 function getOperations() {
   const tables = db.prepare('SELECT id, number FROM dining_tables ORDER BY number').all();
   const openOrders = db.prepare(
-    "SELECT * FROM orders WHERE status IN ('preparando', 'pronta') ORDER BY created_at"
+    "SELECT * FROM orders WHERE status IN ('novo', 'preparando', 'pronta') ORDER BY created_at"
   ).all().map(serializeOrder);
   const today = new Date().toISOString().slice(0, 10);
   const closedToday = db.prepare(
@@ -290,7 +290,7 @@ async function handleApi(req, res, url) {
     const deliveryFee = cleanMoneyCents(body.delivery_fee_cents);
     const result = db.prepare(`
       INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes, source, delivery_fee_cents, payment_method)
-      VALUES (NULL, ?, ?, ?, 'preparando', ?, 'whatsapp', ?, ?)
+      VALUES (NULL, ?, ?, ?, 'novo', ?, 'whatsapp', ?, ?)
     `).run(cleanText(body.customer_name, 120), JSON.stringify(lines),
       orderTotal(lines) + deliveryFee, cleanText(body.notes, 500), deliveryFee,
       cleanText(body.payment_method, 40));
@@ -368,7 +368,7 @@ async function handleApi(req, res, url) {
       const table = db.prepare('SELECT number FROM dining_tables WHERE id = ?').get(Number(tableMatch[1]));
       if (table) {
         const open = db.prepare(
-          "SELECT COUNT(*) AS total FROM orders WHERE table_number = ? AND status IN ('preparando', 'pronta')"
+          "SELECT COUNT(*) AS total FROM orders WHERE table_number = ? AND status IN ('novo', 'preparando', 'pronta')"
         ).get(table.number).total;
         if (open) return sendJson(res, 400, { error: 'Feche a conta da mesa antes de removê-la.' });
         db.prepare('DELETE FROM dining_tables WHERE id = ?').run(Number(tableMatch[1]));
@@ -403,7 +403,7 @@ async function handleApi(req, res, url) {
     const orderItemsMatch = url.pathname.match(/^\/api\/admin\/orders\/(\d+)\/items$/);
     if (orderItemsMatch && req.method === 'POST') {
       const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(orderItemsMatch[1]));
-      if (!order || !['preparando', 'pronta'].includes(order.status)) {
+      if (!order || !['novo', 'preparando', 'pronta'].includes(order.status)) {
         return sendJson(res, 400, { error: 'Pedido não está aberto.' });
       }
       const body = await readJson(req);
@@ -425,7 +425,7 @@ async function handleApi(req, res, url) {
       if (!order) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
       const body = await readJson(req);
       const status = cleanText(body.status, 30);
-      if (!['preparando', 'pronta', 'fechada', 'cancelada'].includes(status)) {
+      if (!['novo', 'preparando', 'pronta', 'fechada', 'cancelada'].includes(status)) {
         return sendJson(res, 400, { error: 'Status inválido.' });
       }
       const payment = cleanText(body.payment_method, 40) || order.payment_method;
@@ -484,11 +484,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=14">
+  <link rel="stylesheet" href="/styles.css?v=15">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=14"></script>
+  <script src="/app.js?v=15"></script>
 </body>
 </html>`;
 
