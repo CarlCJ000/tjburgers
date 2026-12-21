@@ -35,7 +35,13 @@ document.getElementById('app').innerHTML = `
       </div>
 
       <div id="adminBox" class="hidden">
-        <div class="admin-head"><h2>Gerenciar cardápio</h2><button id="logout" class="btn ghost" type="button">Sair</button></div>
+        <div class="admin-head"><h2>Gerenciar</h2><button id="logout" class="btn ghost" type="button">Sair</button></div>
+        <nav class="tabs admin-tabs" aria-label="Áreas de gerenciamento">
+          <button id="adminTabMenu" class="tab active" type="button">Cardápio</button>
+          <button id="adminTabTables" class="tab" type="button">Mesas</button>
+          <button id="adminTabCash" class="tab" type="button">Caixa</button>
+        </nav>
+        <div id="adminMenuSection">
 
         <form id="settingsForm" class="panel grid">
           <h3>Dados da loja</h3>
@@ -63,6 +69,36 @@ document.getElementById('app').innerHTML = `
         </form>
 
         <div class="panel"><h3>Itens cadastrados</h3><div id="adminItems"></div></div>
+        </div>
+
+        <div id="adminTablesSection" class="hidden">
+          <div class="panel">
+            <h3>Mesas</h3>
+            <p class="muted">Toque numa mesa para fazer o pedido, imprimir a comanda e fechar a conta.</p>
+            <div id="tablesGrid" class="tables-grid"></div>
+            <form id="addTableForm" class="inline-form">
+              <label>Nova mesa<input id="newTableNumber" inputmode="numeric" placeholder="Ex.: 11"></label>
+              <button class="btn ghost" type="submit">Adicionar mesa</button>
+            </form>
+          </div>
+          <div id="tableDetail" class="panel hidden"></div>
+        </div>
+
+        <div id="adminCashSection" class="hidden">
+          <div class="panel">
+            <h3>Caixa de hoje</h3>
+            <div id="cashSummary" class="cash-summary"></div>
+          </div>
+          <form id="cashForm" class="panel grid">
+            <h3>Movimentação manual</h3>
+            <label>Tipo<select id="cashType"><option value="entrada">Entrada</option><option value="saida">Saída / sangria</option></select></label>
+            <label>Valor (R$)<input id="cashAmount" inputmode="decimal" placeholder="0,00" required></label>
+            <label>Descrição<input id="cashDescription" maxlength="200" placeholder="Ex.: troco inicial, compra de gelo"></label>
+            <div><button class="btn primary" type="submit">Lançar no caixa</button></div>
+          </form>
+          <div class="panel"><h3>Contas fechadas hoje</h3><div id="closedOrders"></div></div>
+          <div class="panel"><h3>Movimentações de hoje</h3><div id="cashMovements"></div></div>
+        </div>
       </div>
     </section>
   </main>
@@ -96,6 +132,7 @@ document.getElementById('app').innerHTML = `
       <button id="doneVariant" class="btn primary full-btn" type="button">Pronto</button>
     </div>
   </div>
+  <div id="printArea" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status"></div>
 `;
 
@@ -107,6 +144,9 @@ let activeCategory = 'Todos';
 let isAdmin = false;
 let currentGroupKey = null;
 let pendingDeleteId = null;
+let operations = null;
+let selectedTable = null;
+let tableCart = new Map();
 
 const money = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -358,6 +398,248 @@ function renderCheckout() {
   $('customerNeighborhood').required = showNeighborhood;
 }
 
+
+async function loadOperations() {
+  try {
+    operations = await api('/api/admin/operations');
+  } catch {
+    operations = null;
+  }
+  renderTables();
+  renderCash();
+}
+
+function openOrderForTable(number) {
+  return operations?.open_orders.find((order) => order.table_number === number) || null;
+}
+
+function renderTables() {
+  const grid = $('tablesGrid');
+  if (!grid) return;
+  if (!operations) { grid.innerHTML = '<p>Faça login para ver as mesas.</p>'; return; }
+  grid.innerHTML = operations.tables.map((table) => {
+    const order = openOrderForTable(table.number);
+    return `
+      <button type="button" class="table-card ${order ? 'occupied' : 'free'} ${selectedTable === table.number ? 'selected' : ''}" data-table="${table.number}">
+        <strong>Mesa ${table.number}</strong>
+        <small>${order ? `${order.status === 'pronta' ? 'Pronta' : 'Preparando'} • ${money(order.total_cents)}` : 'Livre'}</small>
+      </button>`;
+  }).join('');
+  grid.querySelectorAll('[data-table]').forEach((button) => button.addEventListener('click', () => {
+    selectedTable = Number(button.dataset.table);
+    tableCart = new Map();
+    renderTables();
+    renderTableDetail();
+  }));
+  renderTableDetail();
+}
+
+function tableCartTotal() {
+  return [...tableCart.entries()].reduce((sum, [id, qty]) => {
+    const item = items.find((candidate) => candidate.id === id);
+    return sum + (item ? item.price_cents * qty : 0);
+  }, 0);
+}
+
+function renderTableDetail() {
+  const box = $('tableDetail');
+  if (!box) return;
+  if (!operations || selectedTable == null) { box.classList.add('hidden'); return; }
+  const order = openOrderForTable(selectedTable);
+  box.classList.remove('hidden');
+  const groups = groupItems(items.filter((item) => item.available));
+  box.innerHTML = `
+    <h3>Mesa ${selectedTable}${order ? ` — conta aberta (${order.status})` : ' — livre'}</h3>
+    ${order ? `
+      <div class="order-lines">
+        ${order.items.map((line) => `<div class="cart-line"><span>${line.qty}× ${escapeHtml(line.name)}</span><strong>${money(line.price_cents * line.qty)}</strong></div>`).join('')}
+        ${order.notes ? `<p class="muted">Obs.: ${escapeHtml(order.notes)}</p>` : ''}
+        <div class="cart-line grand-line"><span>Total da mesa</span><strong>${money(order.total_cents)}</strong></div>
+      </div>
+      <div class="actions wrap-actions">
+        <button class="btn ghost" type="button" id="printOrderBtn">Imprimir comanda</button>
+        ${order.status === 'preparando' ? '<button class="btn ghost" type="button" id="readyOrderBtn">Marcar pronta</button>' : ''}
+        <button class="btn ghost" type="button" id="cancelOrderBtn">Cancelar conta</button>
+      </div>
+      <form id="closeOrderForm" class="inline-form">
+        <label>Pagamento ao fechar
+          <select id="closePayment"><option>Pix</option><option>Cartão</option><option>Dinheiro</option></select>
+        </label>
+        <button class="btn primary" type="submit">Fechar conta</button>
+      </form>
+      <h4>Adicionar mais itens</h4>` : '<h4>Fazer pedido da mesa</h4>'}
+    <div class="table-menu">
+      ${groups.map((group) => `
+        <div class="table-menu-group">
+          <strong>${escapeHtml(group.baseName)}</strong>
+          ${group.variants.map((variant) => {
+            const qty = tableCart.get(variant.id) || 0;
+            const label = variant.variantLabel
+              ? (variant.variantLabel === 'carne artesanal' ? 'Artesanal' : 'Industrial')
+              : money(variant.price_cents);
+            return `
+              <div class="variant-row compact">
+                <div><span>${label}</span><small>${money(variant.price_cents)}</small></div>
+                <div class="qty">
+                  <button type="button" data-table-dec="${variant.id}" aria-label="Diminuir">−</button>
+                  <strong>${qty}</strong>
+                  <button type="button" data-table-inc="${variant.id}" aria-label="Adicionar">+</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`).join('')}
+    </div>
+    <form id="tableOrderForm" class="grid">
+      <label>Nome do cliente (opcional)<input id="tableCustomer" maxlength="120"></label>
+      <label>Observações<input id="tableNotes" maxlength="300" placeholder="Ex.: sem cebola, ponto da carne"></label>
+      <div class="full totals"><div class="grand"><span>${order ? 'Itens novos' : 'Total do pedido'}</span><span>${money(tableCartTotal())}</span></div></div>
+      <button class="btn primary full" type="submit">${order ? 'Adicionar à conta e imprimir comanda' : 'Enviar pedido e imprimir comanda'}</button>
+    </form>`;
+
+  box.querySelectorAll('[data-table-inc]').forEach((button) => button.addEventListener('click', () => {
+    const id = Number(button.dataset.tableInc);
+    tableCart.set(id, (tableCart.get(id) || 0) + 1);
+    renderTableDetail();
+  }));
+  box.querySelectorAll('[data-table-dec]').forEach((button) => button.addEventListener('click', () => {
+    const id = Number(button.dataset.tableDec);
+    const next = Math.max(0, (tableCart.get(id) || 0) - 1);
+    if (next) tableCart.set(id, next); else tableCart.delete(id);
+    renderTableDetail();
+  }));
+
+  $('tableOrderForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const lines = [...tableCart.entries()].map(([item_id, qty]) => ({ item_id, qty }));
+    if (!lines.length) return toast('Escolha pelo menos um item para a mesa.');
+    try {
+      const data = order
+        ? await api(`/api/admin/orders/${order.id}/items`, { method: 'POST', body: JSON.stringify({ items: lines }) })
+        : await api('/api/admin/orders', {
+            method: 'POST',
+            body: JSON.stringify({
+              table_number: selectedTable,
+              customer_name: $('tableCustomer').value,
+              notes: $('tableNotes').value,
+              items: lines,
+            }),
+          });
+      operations = data;
+      tableCart = new Map();
+      renderTables();
+      renderCash();
+      toast('Pedido lançado na mesa.');
+      printOrder(data.order);
+    } catch (error) { toast(error.message); }
+  });
+
+  if (order) {
+    $('printOrderBtn').addEventListener('click', () => printOrder(order));
+    $('readyOrderBtn')?.addEventListener('click', () => updateOrder(order.id, { status: 'pronta' }));
+    $('cancelOrderBtn').addEventListener('click', () => {
+      if (pendingDeleteId === `order-${order.id}`) {
+        pendingDeleteId = null;
+        updateOrder(order.id, { status: 'cancelada' });
+      } else {
+        pendingDeleteId = `order-${order.id}`;
+        toast('Toque de novo em "Cancelar conta" para confirmar.');
+        setTimeout(() => { pendingDeleteId = null; }, 6000);
+      }
+    });
+    $('closeOrderForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const payment = $('closePayment').value;
+      const data = await updateOrder(order.id, { status: 'fechada', payment_method: payment });
+      if (data?.order) printOrder(data.order);
+    });
+  }
+}
+
+async function updateOrder(id, payload) {
+  try {
+    const data = await api(`/api/admin/orders/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+    operations = data;
+    renderTables();
+    renderCash();
+    toast('Conta atualizada.');
+    return data;
+  } catch (error) {
+    toast(error.message);
+    return null;
+  }
+}
+
+function printOrder(order) {
+  const when = new Date().toLocaleString('pt-BR');
+  $('printArea').innerHTML = `
+    <div class="receipt">
+      <h1>${escapeHtml(settings.store_name || 'Cardápio')}</h1>
+      <p class="receipt-center">COMANDA${order.table_number ? ` — MESA ${order.table_number}` : ''}</p>
+      <p>Pedido #${order.id} • ${when}</p>
+      ${order.customer_name ? `<p>Cliente: ${escapeHtml(order.customer_name)}</p>` : ''}
+      <hr>
+      ${order.items.map((line) => `<div class="receipt-line"><span>${line.qty}× ${escapeHtml(line.name)}</span><span>${money(line.price_cents * line.qty)}</span></div>`).join('')}
+      <hr>
+      <div class="receipt-line receipt-total"><span>TOTAL</span><span>${money(order.total_cents)}</span></div>
+      ${order.notes ? `<p>Obs.: ${escapeHtml(order.notes)}</p>` : ''}
+      ${order.status === 'fechada' ? `<p>Pagamento: ${escapeHtml(order.payment_method)}</p>` : ''}
+      <p class="receipt-center">Obrigado pela preferência!</p>
+    </div>`;
+  window.print();
+}
+
+function renderCash() {
+  const summary = $('cashSummary');
+  if (!summary) return;
+  if (!operations) { summary.innerHTML = '<p>Faça login para ver o caixa.</p>'; return; }
+  const cash = operations.cash;
+  const payments = Object.entries(cash.by_payment)
+    .map(([method, cents]) => `<div><span>${escapeHtml(method)}</span><strong>${money(cents)}</strong></div>`)
+    .join('') || '<div><span>Sem vendas fechadas hoje</span><strong>R$ 0,00</strong></div>';
+  summary.innerHTML = `
+    <div class="cash-cards">
+      <div class="cash-card"><small>Vendas de hoje</small><strong>${money(cash.sales_cents)}</strong></div>
+      <div class="cash-card"><small>Mesas abertas</small><strong>${money(cash.open_cents)}</strong></div>
+      <div class="cash-card"><small>Entradas manuais</small><strong>${money(cash.entries_cents)}</strong></div>
+      <div class="cash-card"><small>Saídas / sangrias</small><strong>${money(cash.exits_cents)}</strong></div>
+      <div class="cash-card highlight"><small>Saldo do caixa hoje</small><strong>${money(cash.balance_cents)}</strong></div>
+    </div>
+    <h4>Por forma de pagamento</h4>
+    <div class="totals">${payments}</div>`;
+  $('closedOrders').innerHTML = operations.closed_today.length
+    ? operations.closed_today.map((order) => `
+        <div class="cart-line">
+          <span>#${order.id}${order.table_number ? ` • Mesa ${order.table_number}` : ''} • ${escapeHtml(order.payment_method || '')}</span>
+          <strong>${money(order.total_cents)}</strong>
+        </div>`).join('')
+    : '<p class="muted">Nenhuma conta fechada hoje ainda.</p>';
+  $('cashMovements').innerHTML = operations.movements.length
+    ? operations.movements.map((movement) => `
+        <div class="cart-line">
+          <span>${movement.type === 'saida' ? 'Saída' : 'Entrada'}${movement.description ? ` • ${escapeHtml(movement.description)}` : ''}</span>
+          <span><strong>${movement.type === 'saida' ? '-' : '+'} ${money(movement.amount_cents)}</strong>
+          <button class="btn ghost small-btn" type="button" data-cash-delete="${movement.id}">Apagar</button></span>
+        </div>`).join('')
+    : '<p class="muted">Nenhuma movimentação manual hoje.</p>';
+  document.querySelectorAll('[data-cash-delete]').forEach((button) => button.addEventListener('click', async () => {
+    try {
+      operations = await api(`/api/admin/cash/${button.dataset.cashDelete}`, { method: 'DELETE' });
+      renderCash();
+      toast('Movimentação apagada.');
+    } catch (error) { toast(error.message); }
+  }));
+}
+
+function showAdminSection(section) {
+  $('adminMenuSection').classList.toggle('hidden', section !== 'menu');
+  $('adminTablesSection').classList.toggle('hidden', section !== 'tables');
+  $('adminCashSection').classList.toggle('hidden', section !== 'cash');
+  $('adminTabMenu').classList.toggle('active', section === 'menu');
+  $('adminTabTables').classList.toggle('active', section === 'tables');
+  $('adminTabCash').classList.toggle('active', section === 'cash');
+  if (section !== 'menu') loadOperations();
+}
+
 function showView(admin) {
   $('menuView').classList.toggle('hidden', admin);
   $('adminView').classList.toggle('hidden', !admin);
@@ -444,6 +726,38 @@ async function deleteItem(id) {
   } catch (error) { toast(error.message); }
 }
 
+$('adminTabMenu').addEventListener('click', () => showAdminSection('menu'));
+$('adminTabTables').addEventListener('click', () => showAdminSection('tables'));
+$('adminTabCash').addEventListener('click', () => showAdminSection('cash'));
+$('addTableForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    operations = await api('/api/admin/tables', {
+      method: 'POST',
+      body: JSON.stringify({ number: Number($('newTableNumber').value) }),
+    });
+    $('newTableNumber').value = '';
+    renderTables();
+    toast('Mesa adicionada.');
+  } catch (error) { toast(error.message); }
+});
+$('cashForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    operations = await api('/api/admin/cash', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: $('cashType').value,
+        amount_cents: parsePriceToCents($('cashAmount').value || '0'),
+        description: $('cashDescription').value,
+      }),
+    });
+    $('cashAmount').value = '';
+    $('cashDescription').value = '';
+    renderCash();
+    toast('Movimentação lançada no caixa.');
+  } catch (error) { toast(error.message); }
+});
 $('tabMenu').addEventListener('click', () => showView(false));
 $('tabAdmin').addEventListener('click', () => showView(true));
 $('search').addEventListener('input', renderItems);

@@ -38,8 +38,38 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS dining_tables (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    number INTEGER NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    table_number INTEGER,
+    customer_name TEXT NOT NULL DEFAULT '',
+    items TEXT NOT NULL DEFAULT '[]',
+    total_cents INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'preparando',
+    payment_method TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    closed_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS cash_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL DEFAULT 'entrada',
+    description TEXT NOT NULL DEFAULT '',
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
   INSERT OR IGNORE INTO settings (id) VALUES (1);
 `);
+if (!db.prepare('SELECT COUNT(*) AS total FROM dining_tables').get().total) {
+  const insertTable = db.prepare('INSERT OR IGNORE INTO dining_tables (number) VALUES (?)');
+  for (let number = 1; number <= 10; number += 1) insertTable.run(number);
+}
 // Migração para bancos criados antes das taxas por bairro.
 const settingsColumns = db.prepare('PRAGMA table_info(settings)').all().map((c) => c.name);
 if (!settingsColumns.includes('delivery_zones')) {
@@ -131,6 +161,69 @@ function getItems() {
     SELECT id, name, description, price_cents, category, image_url, available, sort_order
     FROM items ORDER BY category COLLATE NOCASE, sort_order, name COLLATE NOCASE
   `).all().map((item) => ({ ...item, available: Boolean(item.available) }));
+}
+
+
+function parseOrderItems(input) {
+  if (!Array.isArray(input) || !input.length) {
+    throw Object.assign(new Error('Adicione pelo menos um item ao pedido.'), { status: 400 });
+  }
+  const lines = [];
+  for (const entry of input.slice(0, 100)) {
+    const item = db.prepare('SELECT id, name, price_cents FROM items WHERE id = ?').get(Number(entry.item_id));
+    const qty = Math.trunc(Number(entry.qty));
+    if (!item || !Number.isFinite(qty) || qty < 1 || qty > 99) {
+      throw Object.assign(new Error('Item do pedido inválido.'), { status: 400 });
+    }
+    lines.push({ item_id: item.id, name: item.name, price_cents: item.price_cents, qty });
+  }
+  return lines;
+}
+
+function orderTotal(lines) {
+  return lines.reduce((sum, line) => sum + line.price_cents * line.qty, 0);
+}
+
+function serializeOrder(row) {
+  let lines = [];
+  try { lines = JSON.parse(row.items || '[]'); } catch { lines = []; }
+  return { ...row, items: lines };
+}
+
+function getOperations() {
+  const tables = db.prepare('SELECT id, number FROM dining_tables ORDER BY number').all();
+  const openOrders = db.prepare(
+    "SELECT * FROM orders WHERE status IN ('preparando', 'pronta') ORDER BY created_at"
+  ).all().map(serializeOrder);
+  const today = new Date().toISOString().slice(0, 10);
+  const closedToday = db.prepare(
+    "SELECT * FROM orders WHERE status = 'fechada' AND date(closed_at) = date(?) ORDER BY closed_at DESC"
+  ).all(today).map(serializeOrder);
+  const movements = db.prepare(
+    "SELECT * FROM cash_movements WHERE date(created_at) = date(?) ORDER BY created_at DESC"
+  ).all(today);
+  const byPayment = {};
+  for (const order of closedToday) {
+    const method = order.payment_method || 'Não informado';
+    byPayment[method] = (byPayment[method] || 0) + order.total_cents;
+  }
+  const salesCents = closedToday.reduce((sum, order) => sum + order.total_cents, 0);
+  const entriesCents = movements.filter((m) => m.type === 'entrada').reduce((sum, m) => sum + m.amount_cents, 0);
+  const exitsCents = movements.filter((m) => m.type === 'saida').reduce((sum, m) => sum + m.amount_cents, 0);
+  return {
+    tables,
+    open_orders: openOrders,
+    closed_today: closedToday,
+    movements,
+    cash: {
+      sales_cents: salesCents,
+      entries_cents: entriesCents,
+      exits_cents: exitsCents,
+      balance_cents: salesCents + entriesCents - exitsCents,
+      open_cents: openOrders.reduce((sum, order) => sum + order.total_cents, 0),
+      by_payment: byPayment,
+    },
+  };
 }
 
 function sign(value) {
@@ -240,6 +333,105 @@ async function handleApi(req, res, url) {
       return sendJson(res, 201, { id: Number(result.lastInsertRowid), items: getItems() });
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/admin/operations') {
+      return sendJson(res, 200, getOperations());
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/tables') {
+      const body = await readJson(req);
+      const number = Math.trunc(Number(body.number));
+      if (!Number.isFinite(number) || number < 1 || number > 999) {
+        return sendJson(res, 400, { error: 'Informe o número da mesa.' });
+      }
+      db.prepare('INSERT OR IGNORE INTO dining_tables (number) VALUES (?)').run(number);
+      return sendJson(res, 201, getOperations());
+    }
+
+    const tableMatch = url.pathname.match(/^\/api\/admin\/tables\/(\d+)$/);
+    if (tableMatch && req.method === 'DELETE') {
+      const table = db.prepare('SELECT number FROM dining_tables WHERE id = ?').get(Number(tableMatch[1]));
+      if (table) {
+        const open = db.prepare(
+          "SELECT COUNT(*) AS total FROM orders WHERE table_number = ? AND status IN ('preparando', 'pronta')"
+        ).get(table.number).total;
+        if (open) return sendJson(res, 400, { error: 'Feche a conta da mesa antes de removê-la.' });
+        db.prepare('DELETE FROM dining_tables WHERE id = ?').run(Number(tableMatch[1]));
+      }
+      return sendJson(res, 200, getOperations());
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/orders') {
+      const body = await readJson(req);
+      const tableNumber = body.table_number == null ? null : Math.trunc(Number(body.table_number));
+      if (tableNumber !== null && (!Number.isFinite(tableNumber) || tableNumber < 1)) {
+        return sendJson(res, 400, { error: 'Mesa inválida.' });
+      }
+      const lines = parseOrderItems(body.items);
+      const result = db.prepare(`
+        INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes)
+        VALUES (?, ?, ?, ?, 'preparando', ?)
+      `).run(tableNumber, cleanText(body.customer_name, 120), JSON.stringify(lines), orderTotal(lines), cleanText(body.notes, 300));
+      const order = serializeOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(result.lastInsertRowid)));
+      return sendJson(res, 201, { order, ...getOperations() });
+    }
+
+    const orderItemsMatch = url.pathname.match(/^\/api\/admin\/orders\/(\d+)\/items$/);
+    if (orderItemsMatch && req.method === 'POST') {
+      const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(orderItemsMatch[1]));
+      if (!order || !['preparando', 'pronta'].includes(order.status)) {
+        return sendJson(res, 400, { error: 'Pedido não está aberto.' });
+      }
+      const body = await readJson(req);
+      const added = parseOrderItems(body.items);
+      const current = serializeOrder(order).items;
+      for (const line of added) {
+        const existing = current.find((candidate) => candidate.item_id === line.item_id);
+        if (existing) existing.qty += line.qty; else current.push(line);
+      }
+      db.prepare("UPDATE orders SET items = ?, total_cents = ?, status = 'preparando', updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(JSON.stringify(current), orderTotal(current), order.id);
+      const updated = serializeOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id));
+      return sendJson(res, 200, { order: updated, ...getOperations() });
+    }
+
+    const orderMatch = url.pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
+    if (orderMatch && req.method === 'PUT') {
+      const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(orderMatch[1]));
+      if (!order) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+      const body = await readJson(req);
+      const status = cleanText(body.status, 30);
+      if (!['preparando', 'pronta', 'fechada', 'cancelada'].includes(status)) {
+        return sendJson(res, 400, { error: 'Status inválido.' });
+      }
+      const payment = cleanText(body.payment_method, 40) || order.payment_method;
+      if (status === 'fechada' && !payment) {
+        return sendJson(res, 400, { error: 'Informe a forma de pagamento para fechar a conta.' });
+      }
+      db.prepare(`
+        UPDATE orders SET status = ?, payment_method = ?, updated_at = CURRENT_TIMESTAMP,
+          closed_at = CASE WHEN ? = 'fechada' THEN CURRENT_TIMESTAMP ELSE closed_at END
+        WHERE id = ?
+      `).run(status, payment, status, order.id);
+      const updated = serializeOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id));
+      return sendJson(res, 200, { order: updated, ...getOperations() });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/cash') {
+      const body = await readJson(req);
+      const type = body.type === 'saida' ? 'saida' : 'entrada';
+      const amount = cleanMoneyCents(body.amount_cents);
+      if (!amount) return sendJson(res, 400, { error: 'Informe o valor da movimentação.' });
+      db.prepare('INSERT INTO cash_movements (type, description, amount_cents) VALUES (?, ?, ?)')
+        .run(type, cleanText(body.description, 200), amount);
+      return sendJson(res, 201, getOperations());
+    }
+
+    const cashMatch = url.pathname.match(/^\/api\/admin\/cash\/(\d+)$/);
+    if (cashMatch && req.method === 'DELETE') {
+      db.prepare('DELETE FROM cash_movements WHERE id = ?').run(Number(cashMatch[1]));
+      return sendJson(res, 200, getOperations());
+    }
+
     const itemMatch = url.pathname.match(/^\/api\/admin\/items\/(\d+)$/);
     if (itemMatch && req.method === 'PUT') {
       const item = validateItem(await readJson(req));
@@ -267,11 +459,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/styles.css?v=7">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=7"></script>
 </body>
 </html>`;
 

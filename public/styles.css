@@ -150,3 +150,44 @@ label { font-weight: 700; }
   .brand { gap: 12px; }
   .brand-logo { width: 76px; }
 }
+
+.muted { color: var(--muted); }
+.admin-tabs { margin: 0 0 18px; }
+.tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin: 16px 0; }
+.table-card {
+  border: 1px solid var(--border); border-radius: 16px; cursor: pointer;
+  font: inherit; padding: 18px 12px; text-align: center; color: var(--white);
+}
+.table-card strong { display: block; font-size: 1.15rem; }
+.table-card small { color: var(--muted); display: block; margin-top: 4px; }
+.table-card.free { background: var(--panel-2); }
+.table-card.occupied { background: #3d0000; border-color: var(--red); }
+.table-card.selected { outline: 3px solid var(--white); }
+.inline-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
+.inline-form label { min-width: 180px; }
+.wrap-actions { flex-wrap: wrap; justify-content: flex-start; margin: 14px 0; }
+.grand-line { font-size: 1.1rem; }
+.table-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin: 12px 0 18px; }
+.table-menu-group { border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.variant-row.compact { padding: 10px; margin: 8px 0 0; }
+.cash-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.cash-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.cash-card small { color: var(--muted); display: block; }
+.cash-card strong { font-size: 1.3rem; }
+.cash-card.highlight { border-color: var(--red); background: #3d0000; }
+.small-btn { padding: 4px 10px; margin-left: 8px; }
+#printArea { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  #printArea, #printArea * { visibility: visible; }
+  #printArea { display: block; position: absolute; inset: 0; }
+  .receipt {
+    color: #000; background: #fff; font-family: 'Courier New', monospace;
+    width: 80mm; margin: 0 auto; padding: 4mm; font-size: 13px;
+  }
+  .receipt h1 { font-size: 20px; text-align: center; }
+  .receipt-center { text-align: center; font-weight: 700; }
+  .receipt-line { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  .receipt-total { font-size: 16px; font-weight: 900; }
+  .receipt hr { border: 0; border-top: 1px dashed #000; }
+}
