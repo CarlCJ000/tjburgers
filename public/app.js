@@ -36,8 +36,9 @@ document.getElementById('app').innerHTML = `
           <h3>Dados da loja</h3>
           <label>Nome da loja<input id="setStoreName" required maxlength="120"></label>
           <label>WhatsApp que recebe pedidos (com DDD)<input id="setWhatsapp" inputmode="numeric" placeholder="Ex.: 11999999999" maxlength="30"></label>
-          <label>Taxa de entrega (R$)<input id="setDeliveryFee" inputmode="decimal" placeholder="0,00"></label>
+          <label>Taxa padrão / outros bairros (R$)<input id="setDeliveryFee" inputmode="decimal" placeholder="0,00"></label>
           <label>Chave Pix (opcional)<input id="setPixKey" maxlength="200"></label>
+          <label class="full">Taxas por bairro (um por linha: Bairro = valor)<textarea id="setDeliveryZones" rows="6" placeholder="Ex.:&#10;Centro = 5,00&#10;Jardim América = 7,00"></textarea></label>
           <div class="full"><button class="btn primary" type="submit">Salvar dados da loja</button></div>
         </form>
 
@@ -72,6 +73,7 @@ document.getElementById('app').innerHTML = `
         <label>Entrega ou retirada?
           <select id="fulfillment"><option value="Entrega">Entrega</option><option value="Retirada">Retirada</option></select>
         </label>
+        <label id="neighborhoodLabel" class="full hidden">Bairro da entrega *<select id="customerNeighborhood"></select></label>
         <label id="addressLabel" class="full">Endereço de entrega *<input id="customerAddress" maxlength="300" placeholder="Rua, número, bairro e referência"></label>
         <label>Forma de pagamento<select id="payment"><option>Pix</option><option>Cartão</option><option>Dinheiro</option></select></label>
         <label>Observações<input id="notes" maxlength="300" placeholder="Ex.: sem cebola"></label>
@@ -84,7 +86,7 @@ document.getElementById('app').innerHTML = `
 `;
 
 const $ = (id) => document.getElementById(id);
-let settings = { store_name: 'Meu Cardápio', whatsapp: '', delivery_fee_cents: 0, pix_key: '' };
+let settings = { store_name: 'Meu Cardápio', whatsapp: '', delivery_fee_cents: 0, delivery_zones: [], pix_key: '' };
 let items = [];
 let cart = new Map();
 let activeCategory = 'Todos';
@@ -130,6 +132,7 @@ async function loadMenu() {
   document.title = settings.store_name || 'Cardápio online';
   $('storeName').textContent = settings.store_name || 'Meu Cardápio';
   renderCategories();
+  renderNeighborhoods();
   renderItems();
   renderAdminItems();
   fillSettings();
@@ -191,10 +194,35 @@ function cartEntries() {
     .filter((entry) => entry.item && entry.qty > 0);
 }
 
+function deliveryZones() {
+  return Array.isArray(settings.delivery_zones) ? settings.delivery_zones : [];
+}
+
+function renderNeighborhoods() {
+  const zones = deliveryZones();
+  const select = $('customerNeighborhood');
+  const current = select.value;
+  select.innerHTML = [
+    '<option value="">Selecione o bairro</option>',
+    ...zones.map((zone, index) => `<option value="${index}">${escapeHtml(zone.name)} — ${money(zone.fee_cents)}</option>`),
+    '<option value="outro">Outro bairro (consultar taxa)</option>',
+  ].join('');
+  if ([...select.options].some((option) => option.value === current)) select.value = current;
+}
+
+function selectedZone() {
+  const value = $('customerNeighborhood').value;
+  if (value === '' || value === 'outro') return null;
+  return deliveryZones()[Number(value)] || null;
+}
+
 function totals() {
   const subtotal = cartEntries().reduce((sum, { item, qty }) => sum + item.price_cents * qty, 0);
-  const delivery = $('fulfillment').value === 'Entrega' && subtotal > 0 ? settings.delivery_fee_cents : 0;
-  return { subtotal, delivery, total: subtotal + delivery };
+  const isDelivery = $('fulfillment').value === 'Entrega' && subtotal > 0;
+  const zone = isDelivery ? selectedZone() : null;
+  const delivery = isDelivery ? (zone ? zone.fee_cents : settings.delivery_fee_cents) : 0;
+  const deliveryUnknown = isDelivery && deliveryZones().length > 0 && !zone && !settings.delivery_fee_cents;
+  return { subtotal, delivery, total: subtotal + delivery, zone, deliveryUnknown };
 }
 
 function changeQty(id, delta) {
@@ -218,14 +246,17 @@ function renderCheckout() {
   $('cartLines').innerHTML = entries.map(({ item, qty }) => `
     <div class="cart-line"><span>${qty}× ${escapeHtml(item.name)}</span><strong>${money(item.price_cents * qty)}</strong></div>
   `).join('') || '<p>Seu pedido está vazio.</p>';
-  const { subtotal, delivery, total } = totals();
+  const { subtotal, delivery, total, deliveryUnknown } = totals();
   $('totals').innerHTML = `
     <div><span>Subtotal</span><span>${money(subtotal)}</span></div>
-    <div><span>Entrega</span><span>${delivery ? money(delivery) : 'Grátis / retirada'}</span></div>
+    <div><span>Entrega</span><span>${deliveryUnknown ? 'A consultar' : (delivery ? money(delivery) : 'Grátis / retirada')}</span></div>
     ${settings.pix_key ? `<div><span>Chave Pix</span><span>${escapeHtml(settings.pix_key)}</span></div>` : ''}
     <div class="grand"><span>Total</span><span>${money(total)}</span></div>`;
   $('addressLabel').classList.toggle('hidden', $('fulfillment').value !== 'Entrega');
   $('customerAddress').required = $('fulfillment').value === 'Entrega';
+  const showNeighborhood = $('fulfillment').value === 'Entrega' && deliveryZones().length > 0;
+  $('neighborhoodLabel').classList.toggle('hidden', !showNeighborhood);
+  $('customerNeighborhood').required = showNeighborhood;
 }
 
 function showView(admin) {
@@ -251,6 +282,7 @@ function fillSettings() {
   $('setStoreName').value = settings.store_name || '';
   $('setWhatsapp').value = settings.whatsapp || '';
   $('setDeliveryFee').value = centsToInput(settings.delivery_fee_cents || 0);
+  $('setDeliveryZones').value = deliveryZones().map((zone) => `${zone.name} = ${centsToInput(zone.fee_cents)}`).join('\n');
   $('setPixKey').value = settings.pix_key || '';
 }
 
@@ -314,6 +346,7 @@ $('cartBar').addEventListener('click', () => { renderCheckout(); $('checkout').c
 $('closeCheckout').addEventListener('click', () => $('checkout').classList.add('hidden'));
 $('checkout').addEventListener('click', (event) => { if (event.target === $('checkout')) $('checkout').classList.add('hidden'); });
 $('fulfillment').addEventListener('change', renderCheckout);
+$('customerNeighborhood').addEventListener('change', renderCheckout);
 $('cancelEdit').addEventListener('click', resetItemForm);
 
 $('checkoutForm').addEventListener('submit', (event) => {
@@ -324,18 +357,23 @@ $('checkoutForm').addEventListener('submit', (event) => {
   if (!whatsapp) return toast('A loja ainda não configurou o WhatsApp na aba Gerenciar.');
   if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = `55${whatsapp}`;
 
-  const { subtotal, delivery, total } = totals();
+  if ($('fulfillment').value === 'Entrega' && deliveryZones().length > 0 && !$('customerNeighborhood').value) {
+    return toast('Selecione o bairro da entrega.');
+  }
+  const { subtotal, delivery, total, zone, deliveryUnknown } = totals();
   const lines = [
     `Olá, ${settings.store_name}! Quero fazer um pedido:`,
     '',
     ...entries.map(({ item, qty }) => `${qty}× ${item.name} — ${money(item.price_cents * qty)}`),
     '',
     `Subtotal: ${money(subtotal)}`,
-    `Entrega: ${delivery ? money(delivery) : 'Grátis / retirada'}`,
+    `Entrega: ${deliveryUnknown ? 'a consultar (bairro não listado)' : (delivery ? money(delivery) : 'Grátis / retirada')}`,
     `Total: ${money(total)}`,
     '',
     `Nome: ${$('customerName').value.trim()}`,
     `${$('fulfillment').value}${$('fulfillment').value === 'Entrega' ? `: ${$('customerAddress').value.trim()}` : ''}`,
+    ...($('fulfillment').value === 'Entrega' && deliveryZones().length > 0
+      ? [`Bairro: ${zone ? zone.name : 'Outro bairro (consultar taxa)'}`] : []),
     `Pagamento: ${$('payment').value}`,
   ];
   if ($('payment').value === 'Pix' && settings.pix_key) lines.push(`Chave Pix da loja: ${settings.pix_key}`);
@@ -371,6 +409,11 @@ $('settingsForm').addEventListener('submit', async (event) => {
         store_name: $('setStoreName').value,
         whatsapp: $('setWhatsapp').value,
         delivery_fee_cents: parsePriceToCents($('setDeliveryFee').value || '0'),
+        delivery_zones: $('setDeliveryZones').value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+          const match = line.match(/^(.+?)\s*[=:]\s*([\d.,]+)$/);
+          if (!match) throw new Error(`Linha de bairro inválida: "${line}". Use: Bairro = 5,00`);
+          return { name: match[1].trim(), fee_cents: parsePriceToCents(match[2]) };
+        }),
         pix_key: $('setPixKey').value,
       }),
     });

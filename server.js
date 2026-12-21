@@ -23,6 +23,7 @@ db.exec(`
     store_name TEXT NOT NULL DEFAULT 'Meu Cardápio',
     whatsapp TEXT NOT NULL DEFAULT '',
     delivery_fee_cents INTEGER NOT NULL DEFAULT 0,
+    delivery_zones TEXT NOT NULL DEFAULT '[]',
     pix_key TEXT NOT NULL DEFAULT ''
   );
   CREATE TABLE IF NOT EXISTS items (
@@ -39,6 +40,11 @@ db.exec(`
   );
   INSERT OR IGNORE INTO settings (id) VALUES (1);
 `);
+// Migração para bancos criados antes das taxas por bairro.
+const settingsColumns = db.prepare('PRAGMA table_info(settings)').all().map((c) => c.name);
+if (!settingsColumns.includes('delivery_zones')) {
+  db.exec("ALTER TABLE settings ADD COLUMN delivery_zones TEXT NOT NULL DEFAULT '[]'");
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -100,8 +106,24 @@ function cleanMoneyCents(value) {
   return cents;
 }
 
+function cleanDeliveryZones(input) {
+  if (!Array.isArray(input)) return [];
+  const zones = [];
+  const seen = new Set();
+  for (const zone of input.slice(0, 100)) {
+    const name = cleanText(zone && zone.name, 80);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    zones.push({ name, fee_cents: cleanMoneyCents(zone.fee_cents) });
+  }
+  return zones;
+}
+
 function getSettings() {
-  return db.prepare('SELECT store_name, whatsapp, delivery_fee_cents, pix_key FROM settings WHERE id = 1').get();
+  const row = db.prepare('SELECT store_name, whatsapp, delivery_fee_cents, delivery_zones, pix_key FROM settings WHERE id = 1').get();
+  let zones = [];
+  try { zones = cleanDeliveryZones(JSON.parse(row.delivery_zones || '[]')); } catch { zones = []; }
+  return { ...row, delivery_zones: zones };
 }
 
 function getItems() {
@@ -198,11 +220,12 @@ async function handleApi(req, res, url) {
         return sendJson(res, 400, { error: 'Informe o WhatsApp com DDD, só números.' });
       }
       db.prepare(`
-        UPDATE settings SET store_name = ?, whatsapp = ?, delivery_fee_cents = ?, pix_key = ? WHERE id = 1
+        UPDATE settings SET store_name = ?, whatsapp = ?, delivery_fee_cents = ?, delivery_zones = ?, pix_key = ? WHERE id = 1
       `).run(
         cleanText(body.store_name, 120) || 'Meu Cardápio',
         whatsapp,
         cleanMoneyCents(body.delivery_fee_cents),
+        JSON.stringify(cleanDeliveryZones(body.delivery_zones)),
         cleanText(body.pix_key, 200),
       );
       return sendJson(res, 200, { settings: getSettings() });
