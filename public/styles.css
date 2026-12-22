@@ -345,3 +345,7 @@ body:not(.sistema) main { padding-bottom:150px; }
 
 .kitchen-items { font-size:1.15rem; font-weight:700; line-height:1.5; margin:8px 0; }
 .kitchen-card { border-left:6px solid var(--red); }
+
+.kitchen-pay { border-top:1px solid #e5e7eb; margin-top:12px; padding-top:12px; display:flex; flex-direction:column; gap:10px; }
+.kitchen-pay select { font:inherit; padding:10px 14px; border-radius:999px; border:1px solid #d1d5db; margin-left:8px; }
+.btn.danger { background:#fff; color:#b91c1c; border:1px solid #fca5a5; }

@@ -653,10 +653,23 @@ function renderKitchen() {
       <p class="kitchen-items">${o.items.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join('<br>')}</p>
       ${o.notes ? `<p class="muted picker-desc">Obs.: ${escapeHtml(o.notes)}</p>` : ''}
       <p class="muted picker-desc">Status: <strong>${o.status === 'novo' ? 'NOVO' : 'EM PREPARO'}</strong></p>
+      <p class="muted picker-desc">Total: <strong>${money(o.total_cents)}</strong>${o.payment_method ? ` • Pagamento: ${escapeHtml(o.payment_method)}` : ''}</p>
       <div class="actions wrap-actions">
         ${o.status === 'novo' ? `<button class="btn primary" type="button" data-kitchen-accept="${o.id}">Aceitar e preparar</button>` : ''}
         ${o.status === 'preparando' ? `<button class="btn primary" type="button" data-kitchen-ready="${o.id}">Marcar pronta ✅</button>` : ''}
         <button class="btn ghost" type="button" data-kitchen-print="${o.id}">Imprimir comanda</button>
+      </div>
+      <div class="kitchen-pay">
+        <label>Pagamento
+          <select data-kitchen-payment="${o.id}">
+            ${['Pix', 'Cartão', 'Dinheiro'].map((m) => `<option ${o.payment_method === m ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
+        </label>
+        <div class="actions wrap-actions">
+          <button class="btn ghost" type="button" data-kitchen-pay="${o.id}">Registrar pagamento</button>
+          <button class="btn primary" type="button" data-kitchen-close="${o.id}">Fechar conta</button>
+          <button class="btn danger" type="button" data-kitchen-cancel="${o.id}">Cancelar conta</button>
+        </div>
       </div>
     </div>`;
   box.innerHTML = `
@@ -670,6 +683,31 @@ function renderKitchen() {
     b.addEventListener('click', () => updateOrder(Number(b.dataset.kitchenReady), { status: 'pronta' })));
   box.querySelectorAll('[data-kitchen-print]').forEach((b) =>
     b.addEventListener('click', () => printOrder(find(b.dataset.kitchenPrint))));
+  const paymentOf = (id) => box.querySelector(`[data-kitchen-payment="${id}"]`)?.value || 'Pix';
+  box.querySelectorAll('[data-kitchen-pay]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const o = find(b.dataset.kitchenPay);
+      const data = await updateOrder(o.id, { status: o.status, payment_method: paymentOf(o.id) });
+      if (data) toast(`Pagamento registrado: ${paymentOf(o.id)}.`);
+    }));
+  box.querySelectorAll('[data-kitchen-close]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const o = find(b.dataset.kitchenClose);
+      const data = await updateOrder(o.id, { status: 'fechada', payment_method: paymentOf(o.id) });
+      if (data) toast('Conta fechada e lançada no caixa. 💰');
+    }));
+  box.querySelectorAll('[data-kitchen-cancel]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = Number(b.dataset.kitchenCancel);
+      if (pendingDeleteId === `kitchen-${id}`) {
+        pendingDeleteId = null;
+        updateOrder(id, { status: 'cancelada' });
+      } else {
+        pendingDeleteId = `kitchen-${id}`;
+        toast('Toque de novo em "Cancelar conta" para confirmar.');
+        setTimeout(() => { pendingDeleteId = null; }, 6000);
+      }
+    }));
 }
 
 function renderTables() {
