@@ -1117,6 +1117,7 @@ if (!sistemaMode) {
 }
 $('tabMenu').addEventListener('click', () => showView('menu'));
 $('tabTables').addEventListener('click', () => showView('tables'));
+$('tabKitchen').addEventListener('click', () => showView('kitchen'));
 $('tabCash').addEventListener('click', () => showView('cash'));
 $('tabAdmin').addEventListener('click', () => showView('admin'));
 $('search').addEventListener('input', renderItems);
