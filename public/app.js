@@ -652,7 +652,7 @@ function renderKitchen() {
       <strong>${origin(o)} • Pedido #${o.id}</strong>
       <p class="kitchen-items">${o.items.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join('<br>')}</p>
       ${o.notes ? `<p class="muted picker-desc">Obs.: ${escapeHtml(o.notes)}</p>` : ''}
-      <p class="muted picker-desc">Status: <strong>${o.status === 'novo' ? 'NOVO' : 'EM PREPARO'}</strong></p>
+      <p class="muted picker-desc">Status: <strong>${o.status === 'novo' ? 'NOVO' : o.status === 'pronta' ? 'PRONTA ✅' : 'EM PREPARO'}</strong></p>
       <p class="muted picker-desc">Total: <strong>${money(o.total_cents)}</strong>${o.payment_method ? ` • Pagamento: ${escapeHtml(o.payment_method)}` : ''}</p>
       <div class="actions wrap-actions">
         ${o.status === 'novo' ? `<button class="btn primary" type="button" data-kitchen-accept="${o.id}">Aceitar e preparar</button>` : ''}
@@ -674,8 +674,8 @@ function renderKitchen() {
     </div>`;
   box.innerHTML = `
     ${queue.length ? `<div class="kanban">${queue.map(card).join('')}</div>` : '<p class="muted">Nenhum pedido na cozinha agora. 🎉</p>'}
-    ${ready.length ? `<h4 class="picker-category">Prontos aguardando (${ready.length})</h4>
-      ${ready.map((o) => `<p class="muted">✅ ${origin(o)} — ${o.items.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join(', ')}</p>`).join('')}` : ''}`;
+    ${ready.length ? `<h4 class="picker-category">Prontos — fechar a conta (${ready.length})</h4>
+      <div class="kanban">${ready.map(card).join('')}</div>` : ''}`;
   const find = (id) => operations.open_orders.find((o) => o.id === Number(id));
   box.querySelectorAll('[data-kitchen-accept]').forEach((b) =>
     b.addEventListener('click', () => updateOrder(Number(b.dataset.kitchenAccept), { status: 'preparando' })));
