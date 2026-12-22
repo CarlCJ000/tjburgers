@@ -1097,7 +1097,7 @@ $('cashForm').addEventListener('submit', async (event) => {
     toast('Movimentação lançada no caixa.');
   } catch (error) { toast(error.message); }
 });
-document.querySelector('main').append($('adminTablesSection'), $('adminCashSection'));
+document.querySelector('main').append($('adminTablesSection'), $('adminKitchenSection'), $('adminCashSection'));
 // Cliente do WhatsApp vê só o cardápio. O sistema (mesas, caixa, gerenciar)
 // só aparece no aparelho da loja, abrindo o link com ?sistema=1 uma vez.
 const sistemaParam = new URLSearchParams(location.search).get('sistema');
