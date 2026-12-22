@@ -376,3 +376,6 @@ body:not(.sistema) .card .description { display:-webkit-box; -webkit-line-clamp:
 .related-card img { width:100%; height:80px; object-fit:cover; border-radius:10px; }
 .related-card strong { color:var(--red-bright); }
 @media (max-width:640px){ body:not(.sistema) .card img{height:120px !important;} }
+body:not(.sistema) .card-foot { flex-direction:column; align-items:stretch; gap:8px; }
+body:not(.sistema) .choose-btn { width:100%; white-space:normal; padding:10px 6px; font-size:.92rem; }
+body:not(.sistema) .qty { justify-content:center; }
