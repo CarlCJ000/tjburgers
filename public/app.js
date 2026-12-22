@@ -42,7 +42,6 @@ document.getElementById('app').innerHTML = `
       <div class="toolbar"><input id="search" type="search" placeholder="Buscar no cardápio..." aria-label="Buscar no cardápio"></div>
       <div id="categories" class="categories"></div>
       <div id="items" class="items"></div>
-      <div id="clientView" class="hidden cliente-only"></div>
       <p id="emptyMenu" class="empty hidden">Nenhum item encontrado. Cadastre os itens na aba Gerenciar.</p>
     </section>
 
@@ -141,10 +140,9 @@ document.getElementById('app').innerHTML = `
   </main>
   <nav class="bottom-nav cliente-only">
     <button type="button" data-nav="inicio" class="active">⌂<span>Início</span></button>
-    <button type="button" data-nav="categorias">▦<span>Categorias</span></button>
-    <button type="button" data-nav="carrinho" class="nav-cart">🛒<span>Carrinho</span><em id="cartBadge" class="cart-badge hidden">0</em></button>
-    <button type="button" data-nav="ofertas">🏷️<span>Ofertas</span></button>
-    <button type="button" data-nav="mais">☰<span>Mais</span></button>
+    <button type="button" data-nav="cardapio">▦<span>Cardápio</span></button>
+    <button type="button" data-nav="carrinho">🛒<span>Carrinho</span></button>
+    <button type="button" data-nav="whats">💬<span>WhatsApp</span></button>
   </nav>
 
   <button id="cartBar" class="cart-bar hidden" type="button"></button>
@@ -175,12 +173,6 @@ document.getElementById('app').innerHTML = `
       <p class="variant-question">Qual carne você quer?</p>
       <div id="variantOptions"></div>
       <button id="doneVariant" class="btn primary full-btn" type="button">Pronto</button>
-    </div>
-  </div>
-  <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-card detail-card">
-      <button id="closeDetail" class="icon-btn detail-close" type="button" aria-label="Fechar">×</button>
-      <div id="detailBody"></div>
     </div>
   </div>
   <div id="printArea" aria-hidden="true"></div>
@@ -411,7 +403,7 @@ function renderItems() {
       ? `<span class="price-from">a partir de</span> ${money(first.price_cents)}`
       : money(first.price_cents);
     return `
-      <article class="card" data-detail="${escapeHtml(group.key)}">
+      <article class="card">
         ${image ? `<img data-item="${escapeHtml(group.baseName)}" src="${escapeHtml(image)}" alt="${escapeHtml(group.baseName)}" loading="lazy">` : ''}
         <div class="card-body">
           <div class="category-label">${escapeHtml(group.category)}</div>
@@ -428,116 +420,6 @@ function renderItems() {
   document.querySelectorAll('[data-inc]').forEach((button) => button.addEventListener('click', () => changeQty(Number(button.dataset.inc), 1)));
   document.querySelectorAll('[data-dec]').forEach((button) => button.addEventListener('click', () => changeQty(Number(button.dataset.dec), -1)));
   document.querySelectorAll('[data-choose]').forEach((button) => button.addEventListener('click', () => openVariant(button.dataset.choose)));
-  document.querySelectorAll('[data-detail]').forEach((card) => card.addEventListener('click', (event) => {
-    if (event.target.closest('button')) return;
-    openDetail(card.dataset.detail);
-  }));
-}
-
-let detailGroup = null;
-let detailVariantId = null;
-let detailQty = 1;
-function openDetail(groupKey) {
-  const groups = groupItems(items);
-  detailGroup = groups.find((g) => g.key === groupKey);
-  if (!detailGroup) return;
-  detailVariantId = detailGroup.variants[0].id;
-  detailQty = 1;
-  renderDetail();
-  $('detailModal').classList.remove('hidden');
-}
-function renderDetail() {
-  const g = detailGroup;
-  const variant = g.variants.find((v) => v.id === detailVariantId) || g.variants[0];
-  const image = itemImage(g);
-  const related = groupItems(items).filter((x) => x.category === g.category && x.key !== g.key).slice(0, 4);
-  $('detailBody').innerHTML = `
-    ${image ? `<img class="detail-img" data-item="${escapeHtml(g.baseName)}" src="${escapeHtml(image)}" alt="${escapeHtml(g.baseName)}">` : ''}
-    <div class="category-label">${escapeHtml(g.category)}</div>
-    <h2>${escapeHtml(g.baseName)}</h2>
-    <p class="description">${escapeHtml(variant.description)}</p>
-    <p class="price detail-price">${money(variant.price_cents)}</p>
-    ${g.isVariantGroup ? `<p class="variant-question">Qual carne você quer?</p>
-      <div class="detail-variants">${g.variants.map((v) => `
-        <button type="button" class="chip ${v.id === detailVariantId ? 'active' : ''}" data-detail-variant="${v.id}">
-          ${escapeHtml(v.variantLabel.replace('carne ', ''))} • ${money(v.price_cents)}</button>`).join('')}</div>` : ''}
-    <div class="detail-actions">
-      <div class="qty">
-        <button type="button" id="detailDec" aria-label="Diminuir">−</button>
-        <strong>${detailQty}</strong>
-        <button type="button" id="detailInc" aria-label="Aumentar">+</button>
-      </div>
-      <button type="button" class="btn primary detail-add" id="detailAdd">Adicionar • ${money(variant.price_cents * detailQty)}</button>
-    </div>
-    ${related.length ? `<h3>Você também pode gostar</h3>
-      <div class="related">${related.map((r) => `
-        <button type="button" class="related-card" data-related="${escapeHtml(r.key)}">
-          ${itemImage(r) ? `<img src="${escapeHtml(itemImage(r))}" alt="">` : ''}
-          <span>${escapeHtml(r.baseName)}</span><strong>${money(r.variants[0].price_cents)}</strong>
-        </button>`).join('')}</div>` : ''}`;
-  $('detailBody').querySelectorAll('[data-detail-variant]').forEach((b) =>
-    b.addEventListener('click', () => { detailVariantId = Number(b.dataset.detailVariant); renderDetail(); }));
-  $('detailBody').querySelectorAll('[data-related]').forEach((b) =>
-    b.addEventListener('click', () => openDetail(b.dataset.related)));
-  $('detailInc').addEventListener('click', () => { detailQty += 1; renderDetail(); });
-  $('detailDec').addEventListener('click', () => { detailQty = Math.max(1, detailQty - 1); renderDetail(); });
-  $('detailAdd').addEventListener('click', () => {
-    cart.set(detailVariantId, (cart.get(detailVariantId) || 0) + detailQty);
-    renderItems(); updateCartBar();
-    $('detailModal').classList.add('hidden');
-    toast(`${g.baseName} adicionado ao carrinho! 🛒`);
-  });
-}
-
-function showClientView(name) {
-  const home = name === 'inicio';
-  document.querySelectorAll('.hero-tiles, .promo, #customerBox, .toolbar, #categories, #items')
-    .forEach((el) => el.classList.toggle('hidden', !home));
-  const box = $('clientView');
-  box.classList.toggle('hidden', home);
-  if (home) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  const groups = groupItems(items);
-  if (name === 'categorias') {
-    const cats = [...new Set(items.map((i) => i.category))];
-    box.innerHTML = `<h2 class="client-title">Categorias</h2><div class="cat-grid">${cats.map((cat) => {
-      const first = groups.find((g) => g.category === cat);
-      const count = groups.filter((g) => g.category === cat).length;
-      return `<button type="button" class="cat-card" data-go-cat="${escapeHtml(cat)}">
-        ${first && itemImage(first) ? `<img src="${escapeHtml(itemImage(first))}" alt="">` : ''}
-        <strong>${escapeHtml(cat)}</strong><span>${count} ${count === 1 ? 'item' : 'itens'}</span></button>`;
-    }).join('')}</div>`;
-    box.querySelectorAll('[data-go-cat]').forEach((b) => b.addEventListener('click', () => {
-      activeCategory = b.dataset.goCat; renderCategories(); renderItems();
-      document.querySelector('[data-nav="inicio"]')?.click();
-      setTimeout(() => $('items')?.scrollIntoView({ behavior: 'smooth' }), 50);
-    }));
-  } else if (name === 'ofertas') {
-    const combos = groups.filter((g) => g.category === 'Combos');
-    box.innerHTML = `<h2 class="client-title">🏷️ Ofertas da casa</h2>
-      <div class="offer-banner">🎁 <strong>Cupom BEMVINDO10</strong> — 10% de desconto no primeiro pedido de quem se cadastrar!</div>
-      <div class="items">${combos.map((g) => `
-        <article class="card" data-offer="${escapeHtml(g.key)}">
-          ${itemImage(g) ? `<img src="${escapeHtml(itemImage(g))}" alt="">` : ''}
-          <div class="card-body"><div class="category-label">Combo</div><h3>${escapeHtml(g.baseName)}</h3>
-          <p class="description">${escapeHtml(g.variants[0].description)}</p>
-          <div class="card-foot"><span class="price"><span class="price-from">a partir de</span> ${money(g.variants[0].price_cents)}</span>
-          <button type="button" class="btn primary choose-btn">Ver oferta</button></div></div>
-        </article>`).join('')}</div>`;
-    box.querySelectorAll('[data-offer]').forEach((c) => c.addEventListener('click', () => openDetail(c.dataset.offer)));
-  } else if (name === 'mais') {
-    const st = storeStatus();
-    box.innerHTML = `<h2 class="client-title">Mais</h2>
-      <div class="more-list">
-        <p>🍔 <strong>${escapeHtml(settings.store_name || 'TJ BURGUER')}</strong> — Sabor de verdade todo dia!</p>
-        <p>🕒 ${escapeHtml(st.line)}</p>
-        <p>📍 Rua Frei Teodoro, 710 — Planalto Ayrton Senna</p>
-        <p>🛵 Delivery por bairro • 🛍️ Retirada no balcão</p>
-        <p>🎁 Cupom <strong>BEMVINDO10</strong>: 10% OFF no primeiro pedido de quem se cadastrar</p>
-        <button type="button" class="btn whatsapp full" id="moreWhats">💬 Falar no WhatsApp</button>
-      </div>`;
-    $('moreWhats').addEventListener('click', () => $('heroWhatsapp')?.click());
-  }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function openVariant(groupKey) {
@@ -624,8 +506,6 @@ function updateCartBar() {
   const bar = $('cartBar');
   bar.classList.toggle('hidden', count === 0);
   if (count) bar.textContent = `Ver pedido (${count} ${count === 1 ? 'item' : 'itens'}) • ${money(totals().subtotal)}`;
-  const badge = $('cartBadge');
-  if (badge) { badge.textContent = count; badge.classList.toggle('hidden', count === 0); }
 }
 
 function renderCheckout() {
@@ -1283,8 +1163,6 @@ $('cartBar').addEventListener('click', () => { renderCheckout(); $('checkout').c
 $('closeCheckout').addEventListener('click', () => { $('checkout').classList.add('hidden'); updateCartBar(); });
 $('checkout').addEventListener('click', (event) => { if (event.target === $('checkout')) { $('checkout').classList.add('hidden'); updateCartBar(); } });
 $('closeVariant').addEventListener('click', () => $('variantModal').classList.add('hidden'));
-$('closeDetail').addEventListener('click', () => $('detailModal').classList.add('hidden'));
-$('detailModal').addEventListener('click', (event) => { if (event.target === $('detailModal')) $('detailModal').classList.add('hidden'); });
 $('doneVariant').addEventListener('click', () => $('variantModal').classList.add('hidden'));
 $('variantModal').addEventListener('click', (event) => { if (event.target === $('variantModal')) $('variantModal').classList.add('hidden'); });
 $('fulfillment').addEventListener('change', renderCheckout);
@@ -1433,9 +1311,11 @@ loadMenu()
   const goCombo=()=>{ const b=[...document.querySelectorAll('.chip')].find(c=>c.textContent.includes('Combos')); if(b)b.click(); document.getElementById('items')?.scrollIntoView({behavior:'smooth'}); };
   document.getElementById('promoBtn')?.addEventListener('click',goCombo);
   document.querySelectorAll('.bottom-nav button').forEach(btn=>btn.addEventListener('click',()=>{
-    const n=btn.dataset.nav;
-    if(n==='carrinho'){ const bar=document.getElementById('cartBar'); if(bar && !bar.classList.contains('hidden')) bar.click(); else toast('Seu carrinho está vazio. Escolha um item primeiro.'); return; }
     document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active')); btn.classList.add('active');
-    showClientView(n);
+    const n=btn.dataset.nav;
+    if(n==='inicio') window.scrollTo({top:0,behavior:'smooth'});
+    if(n==='cardapio') document.getElementById('items')?.scrollIntoView({behavior:'smooth'});
+    if(n==='carrinho'){ const bar=document.getElementById('cartBar'); if(bar && !bar.classList.contains('hidden')) bar.click(); else { toast('Seu carrinho está vazio. Escolha um item primeiro.'); document.getElementById('items')?.scrollIntoView({behavior:'smooth'}); } }
+    if(n==='whats') document.getElementById('heroWhatsapp')?.click();
   }));
 })();
