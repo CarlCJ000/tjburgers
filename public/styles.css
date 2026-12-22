@@ -325,3 +325,5 @@ body:not(.sistema) .price { color:var(--red-bright); font-size:1.35rem; }
 .bottom-nav button.active { color:var(--red-bright); }
 body:not(.sistema) main { padding-bottom:150px; }
 @media (max-width:640px){ .hero-tiles{grid-template-columns:repeat(2,1fr);} .promo img{height:120px;} body:not(.sistema) .card img{width:38%;} }
+
+.cart-bar { bottom: 86px !important; z-index: 45; }

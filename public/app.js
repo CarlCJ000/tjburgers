@@ -1133,7 +1133,7 @@ loadMenu()
     const n=btn.dataset.nav;
     if(n==='inicio') window.scrollTo({top:0,behavior:'smooth'});
     if(n==='cardapio') document.getElementById('items')?.scrollIntoView({behavior:'smooth'});
-    if(n==='carrinho') document.querySelector('.cart-bar')?.scrollIntoView({behavior:'smooth'});
+    if(n==='carrinho'){ const bar=document.getElementById('cartBar'); if(bar && !bar.classList.contains('hidden')) bar.click(); else { toast('Seu carrinho está vazio. Escolha um item primeiro.'); document.getElementById('items')?.scrollIntoView({behavior:'smooth'}); } }
     if(n==='whats') document.getElementById('heroWhatsapp')?.click();
   }));
 })();
