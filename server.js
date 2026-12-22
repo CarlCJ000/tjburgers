@@ -85,6 +85,9 @@ if (!orderColumns.includes('discount_cents')) db.exec('ALTER TABLE orders ADD CO
 if (!orderColumns.includes('customer_phone')) db.exec("ALTER TABLE orders ADD COLUMN customer_phone TEXT NOT NULL DEFAULT ''");
 // Migração para bancos criados antes das taxas por bairro.
 const settingsColumns = db.prepare('PRAGMA table_info(settings)').all().map((c) => c.name);
+for (const [col, def] of [['open_time', "'18:00'"], ['close_time', "'23:30'"], ['closed_days', "'2'"], ['status_mode', "'auto'"]]) {
+  if (!settingsColumns.includes(col)) db.exec(`ALTER TABLE settings ADD COLUMN ${col} TEXT NOT NULL DEFAULT ${def}`);
+}
 if (!settingsColumns.includes('delivery_zones')) {
   db.exec("ALTER TABLE settings ADD COLUMN delivery_zones TEXT NOT NULL DEFAULT '[]'");
 }
@@ -164,10 +167,24 @@ function cleanDeliveryZones(input) {
 }
 
 function getSettings() {
-  const row = db.prepare('SELECT store_name, whatsapp, delivery_fee_cents, delivery_zones, pix_key FROM settings WHERE id = 1').get();
+  const row = db.prepare('SELECT store_name, whatsapp, delivery_fee_cents, delivery_zones, pix_key, open_time, close_time, closed_days, status_mode FROM settings WHERE id = 1').get();
   let zones = [];
   try { zones = cleanDeliveryZones(JSON.parse(row.delivery_zones || '[]')); } catch { zones = []; }
   return { ...row, delivery_zones: zones };
+}
+
+function isStoreOpen() {
+  const st = getSettings();
+  if (st.status_mode === 'aberto') return true;
+  if (st.status_mode === 'fechado') return false;
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Fortaleza',
+    weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const get = (t) => parts.find((x) => x.type === t)?.value;
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  const closed = String(st.closed_days || '').split(',').filter(Boolean).map(Number);
+  if (closed.includes(day)) return false;
+  const now = `${get('hour')}:${get('minute')}`;
+  return now >= (st.open_time || '18:00') && now < (st.close_time || '23:30');
 }
 
 function getItems() {
@@ -339,6 +356,7 @@ async function handleApi(req, res, url) {
       coupon: 'BEMVINDO10', coupon_available: !customer.coupon_used });
   }
   if (req.method === 'POST' && url.pathname === '/api/orders') {
+    if (!isStoreOpen()) return sendJson(res, 403, { error: 'A loja está fechada agora. Volte no horário de funcionamento.' });
     const body = await readJson(req);
     const lines = parseOrderItems(body.items);
     const deliveryFee = cleanMoneyCents(body.delivery_fee_cents);
@@ -394,13 +412,18 @@ async function handleApi(req, res, url) {
         return sendJson(res, 400, { error: 'Informe o WhatsApp com DDD, só números.' });
       }
       db.prepare(`
-        UPDATE settings SET store_name = ?, whatsapp = ?, delivery_fee_cents = ?, delivery_zones = ?, pix_key = ? WHERE id = 1
+        UPDATE settings SET store_name = ?, whatsapp = ?, delivery_fee_cents = ?, delivery_zones = ?, pix_key = ?,
+          open_time = ?, close_time = ?, closed_days = ?, status_mode = ? WHERE id = 1
       `).run(
         cleanText(body.store_name, 120) || 'Meu Cardápio',
         whatsapp,
         cleanMoneyCents(body.delivery_fee_cents),
         JSON.stringify(cleanDeliveryZones(body.delivery_zones)),
         cleanText(body.pix_key, 200),
+        /^\d{2}:\d{2}$/.test(body.open_time || '') ? body.open_time : '18:00',
+        /^\d{2}:\d{2}$/.test(body.close_time || '') ? body.close_time : '23:30',
+        String(body.closed_days ?? '2').split(',').map((d) => d.trim()).filter((d) => /^[0-6]$/.test(d)).join(','),
+        ['auto', 'aberto', 'fechado'].includes(body.status_mode) ? body.status_mode : 'auto',
       );
       return sendJson(res, 200, { settings: getSettings() });
     }
@@ -559,11 +582,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=38">
+  <link rel="stylesheet" href="/styles.css?v=39">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=38"></script>
+  <script src="/app.js?v=39"></script>
 </body>
 </html>`;
 

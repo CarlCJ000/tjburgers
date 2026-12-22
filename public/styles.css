@@ -339,3 +339,6 @@ body:not(.sistema) main { padding-bottom:150px; }
 .customer-hello span { font-size:.92rem; color:#b9d6a4; }
 .discount-line { color:#2e9e4f; font-weight:700; }
 @media (max-width:640px){ .register-form{grid-template-columns:1fr;} .register-form button{width:100%;} }
+
+.open-badge.closed { background:#5c1a1a !important; color:#ffb3ab !important; }
+.hours-line { color:#e8c9c6; margin:6px 0 0; font-size:.92rem; }

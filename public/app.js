@@ -7,7 +7,8 @@ document.getElementById('app').innerHTML = `
       <div>
         <p class="eyebrow">Cardápio online</p>
         <h1 id="storeName">Meu Cardápio</h1>
-        <span class="open-badge cliente-only">● Aberto agora</span>
+        <span id="openBadge" class="open-badge cliente-only">● Aberto agora</span>
+        <p id="hoursLine" class="hours-line cliente-only"></p>
         <p class="hero-slogan cliente-only">Sabor de verdade todo dia!</p>
       </div>
     </div>
@@ -63,6 +64,18 @@ document.getElementById('app').innerHTML = `
           <label>WhatsApp que recebe pedidos (com DDD)<input id="setWhatsapp" inputmode="numeric" placeholder="Ex.: 11999999999" maxlength="30"></label>
           <label>Taxa padrão / outros bairros (R$)<input id="setDeliveryFee" inputmode="decimal" placeholder="0,00"></label>
           <label>Chave Pix (opcional)<input id="setPixKey" maxlength="200"></label>
+          <label>Abre às<input id="setOpenTime" type="time" value="18:00"></label>
+          <label>Fecha às<input id="setCloseTime" type="time" value="23:30"></label>
+          <label>Dia de folga<select id="setClosedDay">
+            <option value="">Sem folga</option><option value="0">Domingo</option><option value="1">Segunda-feira</option>
+            <option value="2" selected>Terça-feira</option><option value="3">Quarta-feira</option>
+            <option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option>
+          </select></label>
+          <label>Status da loja<select id="setStatusMode">
+            <option value="auto">Automático pelo horário</option>
+            <option value="aberto">Forçar aberto</option>
+            <option value="fechado">Forçar fechado</option>
+          </select></label>
           <label class="full">Taxas por bairro (um por linha: Bairro = valor)<textarea id="setDeliveryZones" rows="6" placeholder="Ex.:&#10;Centro = 5,00&#10;Jardim América = 7,00"></textarea></label>
           <div class="full"><button class="btn primary" type="submit">Salvar dados da loja</button></div>
         </form>
@@ -261,6 +274,33 @@ function renderCustomer() {
   }
 }
 
+const DAY_NAMES = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+function storeStatus() {
+  const open = settings.open_time || '18:00';
+  const close = settings.close_time || '23:30';
+  const fmt = (t) => t.replace(':00', 'h').replace(':', 'h');
+  const hours = `${fmt(open)} às ${fmt(close)}`;
+  if (settings.status_mode === 'aberto') return { open: true, badge: '● Aberto agora', line: `Funcionamos das ${hours}` };
+  if (settings.status_mode === 'fechado') return { open: false, badge: '● Fechado agora', line: `Funcionamos das ${hours}` };
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Fortaleza',
+    weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const get = (t) => parts.find((x) => x.type === t)?.value;
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  const closed = String(settings.closed_days ?? '2').split(',').filter(Boolean).map(Number);
+  if (closed.includes(day)) return { open: false, badge: '● Fechado hoje', line: `Hoje é nossa folga (${DAY_NAMES[day]}). Voltamos amanhã às ${fmt(open)}!` };
+  const now = `${get('hour')}:${get('minute')}`;
+  if (now >= open && now < close) return { open: true, badge: '● Aberto agora', line: `Hoje funcionamos até às ${fmt(close)}` };
+  if (now < open) return { open: false, badge: '● Fechado agora', line: `Abrimos hoje às ${fmt(open)} (até às ${fmt(close)})` };
+  return { open: false, badge: '● Fechado agora', line: `Voltamos amanhã às ${fmt(open)}` };
+}
+function renderStoreStatus() {
+  const st = storeStatus();
+  const badge = $('openBadge');
+  if (badge) { badge.textContent = st.badge; badge.classList.toggle('closed', !st.open); }
+  if ($('hoursLine')) $('hoursLine').textContent = `🕒 ${st.line}`;
+  return st;
+}
+
 async function loadMenu() {
   const data = await api('/api/menu');
   settings = data.settings;
@@ -275,6 +315,7 @@ async function loadMenu() {
   fillSettings();
   updateCartBar();
   renderCustomer();
+  renderStoreStatus();
 }
 
 function renderCategories() {
@@ -903,6 +944,10 @@ function fillSettings() {
   $('setDeliveryFee').value = centsToInput(settings.delivery_fee_cents || 0);
   $('setDeliveryZones').value = deliveryZones().map((zone) => `${zone.name} = ${centsToInput(zone.fee_cents)}`).join('\n');
   $('setPixKey').value = settings.pix_key || '';
+  $('setOpenTime').value = settings.open_time || '18:00';
+  $('setCloseTime').value = settings.close_time || '23:30';
+  $('setClosedDay').value = String(settings.closed_days ?? '2').split(',')[0] ?? '2';
+  $('setStatusMode').value = settings.status_mode || 'auto';
 }
 
 function renderAdminItems() {
@@ -1045,6 +1090,8 @@ $('checkoutForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const entries = cartEntries();
   if (!entries.length) return toast('Adicione pelo menos um item ao pedido.');
+  const statusNow = renderStoreStatus();
+  if (!statusNow.open) return toast(`A loja está fechada agora. ${statusNow.line}`);
   let whatsapp = String(settings.whatsapp || '').replace(/\D/g, '');
   if (!whatsapp) return toast('A loja ainda não configurou o WhatsApp na aba Gerenciar.');
   if (whatsapp.length === 10 || whatsapp.length === 11) whatsapp = `55${whatsapp}`;
@@ -1132,6 +1179,10 @@ $('settingsForm').addEventListener('submit', async (event) => {
           return { name: match[1].trim(), fee_cents: parsePriceToCents(match[2]) };
         }),
         pix_key: $('setPixKey').value,
+        open_time: $('setOpenTime').value,
+        close_time: $('setCloseTime').value,
+        closed_days: $('setClosedDay').value,
+        status_mode: $('setStatusMode').value,
       }),
     });
     settings = data.settings;
