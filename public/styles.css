@@ -291,3 +291,37 @@ body.sistema .cart-bar, body.sistema .checkout, body.sistema .panel { color: #1c
 .picker-photo { height: 180px; object-position: center 68%; }
 
 img[data-item="Americano"], img[data-item="X Frango"] { object-position: center 42%; }
+
+/* Visual estilo app (mockup) — só cardápio do cliente */
+body.sistema .cliente-only { display: none !important; }
+.hero { background: radial-gradient(120% 160% at 85% 0%, #7a0d08 0%, #2a0505 45%, #0b0b0d 100%); border-bottom: 3px solid var(--red); }
+.open-badge { display:inline-block; background:#123d22; color:#3ddc84; font-weight:800; padding:4px 12px; border-radius:999px; font-size:.85rem; margin-top:6px; }
+.hero-slogan { color:#f3c1bd; margin:6px 0 0; font-size:.95rem; }
+.hero-info { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:16px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:10px 14px; }
+.hero-address { font-size:.9rem; color:#eee; }
+.hero-whats { background:#22c55e; color:#fff; font-weight:800; text-decoration:none; padding:9px 16px; border-radius:999px; }
+.hero-tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+.hero-tiles div { background:#17171c; border:1px solid #2b2b33; border-radius:14px; padding:12px 8px; text-align:center; }
+.hero-tiles strong { display:block; font-size:.9rem; }
+.hero-tiles span { color:var(--muted); font-size:.78rem; }
+.promo { display:flex; align-items:center; gap:14px; margin-top:14px; background:linear-gradient(100deg,#4a0603,#1a0505 70%); border:1px solid #6e130d; border-radius:18px; padding:16px; overflow:hidden; }
+.promo-text span { color:#ffb020; font-weight:900; letter-spacing:.05em; font-size:.8rem; text-transform:uppercase; }
+.promo-text h2 { margin:4px 0; font-size:1.6rem; }
+.promo-text p { color:#e8c9c6; margin:0 0 10px; }
+.promo-text button { background:var(--red); color:#fff; border:0; border-radius:999px; padding:9px 18px; font-weight:800; cursor:pointer; font:inherit; }
+.promo img { width:42%; max-width:300px; height:150px; object-fit:cover; object-position:center 68%; border-radius:14px; margin-left:auto; }
+.toolbar input { border-radius:999px !important; padding:14px 20px !important; }
+.categories { flex-wrap:nowrap; overflow-x:auto; padding-bottom:6px; }
+.chip { white-space:nowrap; }
+.chip.active { background:var(--red) !important; color:#fff !important; border-color:var(--red) !important; }
+body:not(.sistema) .items { grid-template-columns:1fr; max-width:760px; }
+body:not(.sistema) .card { display:flex; }
+body:not(.sistema) .card img { width:40%; max-width:260px; height:auto; min-height:170px; }
+body:not(.sistema) .card-body { flex:1; display:flex; flex-direction:column; }
+body:not(.sistema) .price { color:var(--red-bright); font-size:1.35rem; }
+.bottom-nav { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; justify-content:space-around; background:#101014; border-top:1px solid #2b2b33; padding:8px 4px calc(8px + env(safe-area-inset-bottom)); }
+.bottom-nav button { background:none; border:0; color:#cfd2dc; font:inherit; font-size:1.15rem; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; padding:4px 14px; }
+.bottom-nav button span { font-size:.72rem; font-weight:700; }
+.bottom-nav button.active { color:var(--red-bright); }
+body:not(.sistema) main { padding-bottom:150px; }
+@media (max-width:640px){ .hero-tiles{grid-template-columns:repeat(2,1fr);} .promo img{height:120px;} body:not(.sistema) .card img{width:38%;} }

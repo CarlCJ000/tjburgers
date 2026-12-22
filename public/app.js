@@ -7,9 +7,25 @@ document.getElementById('app').innerHTML = `
       <div>
         <p class="eyebrow">Cardápio online</p>
         <h1 id="storeName">Meu Cardápio</h1>
+        <span class="open-badge cliente-only">● Aberto agora</span>
+        <p class="hero-slogan cliente-only">Sabor de verdade todo dia!</p>
       </div>
     </div>
     <p class="subtitle">Escolha seus itens e envie o pedido pelo WhatsApp.</p>
+    <div class="hero-info cliente-only">
+      <span class="hero-address">📍 Rua Frei Teodoro, 710 — Planalto Ayrton Senna</span>
+      <a id="heroWhatsapp" class="hero-whats" href="#" target="_blank" rel="noopener">Falar no WhatsApp</a>
+    </div>
+    <div class="hero-tiles cliente-only">
+      <div><strong>🛵 Delivery</strong><span>Entregamos na sua casa</span></div>
+      <div><strong>🛍️ Retirada</strong><span>Retire no balcão</span></div>
+      <div><strong>🕒 Tempo médio</strong><span>30–45 min</span></div>
+      <div><strong>💲 Taxa de entrega</strong><span>Por bairro</span></div>
+    </div>
+    <div class="promo cliente-only">
+      <div class="promo-text"><span>🔥 Promo da casa</span><h2>Combo Clássico</h2><p>Classic Burger + batata + refrigerante</p><button id="promoBtn" type="button">Ver combo →</button></div>
+      <img id="promoImg" alt="Combo Clássico">
+    </div>
     <nav class="tabs" aria-label="Áreas do cardápio">
       <button id="tabMenu" class="tab active" type="button">Cardápio</button>
       <button id="tabTables" class="tab" type="button">Mesas</button>
@@ -104,6 +120,12 @@ document.getElementById('app').innerHTML = `
       </div>
     </section>
   </main>
+  <nav class="bottom-nav cliente-only">
+    <button type="button" data-nav="inicio" class="active">⌂<span>Início</span></button>
+    <button type="button" data-nav="cardapio">▦<span>Cardápio</span></button>
+    <button type="button" data-nav="carrinho">🛒<span>Carrinho</span></button>
+    <button type="button" data-nav="whats">💬<span>WhatsApp</span></button>
+  </nav>
 
   <button id="cartBar" class="cart-bar hidden" type="button"></button>
 
@@ -205,6 +227,7 @@ async function loadMenu() {
   items = data.items;
   document.title = settings.store_name || 'Cardápio online';
   $('storeName').textContent = settings.store_name || 'Meu Cardápio';
+  { const hw=$('heroWhatsapp'); let w=String(settings.whatsapp||'').replace(/\D/g,''); if(w.length===10||w.length===11) w='55'+w; if(hw&&w) hw.href=`https://wa.me/${w}`; }
   renderCategories();
   renderNeighborhoods();
   renderItems();
