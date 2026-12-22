@@ -26,6 +26,7 @@ document.getElementById('app').innerHTML = `
       <div class="promo-text"><span>🔥 Promo da casa</span><h2>Combo Clássico</h2><p>Classic Burger + batata + refrigerante</p><button id="promoBtn" type="button">Ver combo →</button></div>
       <img id="promoImg" alt="Combo Clássico">
     </div>
+    <div id="customerBox" class="customer-box cliente-only"></div>
     <nav class="tabs" aria-label="Áreas do cardápio">
       <button id="tabMenu" class="tab active" type="button">Cardápio</button>
       <button id="tabTables" class="tab" type="button">Mesas</button>
@@ -135,6 +136,7 @@ document.getElementById('app').innerHTML = `
       <div id="cartLines"></div>
       <form id="checkoutForm" class="grid">
         <label>Seu nome *<input id="customerName" required maxlength="120"></label>
+        <label>Seu celular<input id="customerPhone" inputmode="tel" maxlength="20" placeholder="(85) 9 9999-9999"></label>
         <label>Entrega ou retirada?
           <select id="fulfillment"><option value="Entrega">Entrega</option><option value="Retirada">Retirada</option></select>
         </label>
@@ -221,6 +223,44 @@ function centsToInput(cents) {
   return (cents / 100).toFixed(2).replace('.', ',');
 }
 
+let customer = null;
+try { customer = JSON.parse(localStorage.getItem('tj-cliente') || 'null'); } catch { customer = null; }
+function saveCustomer() {
+  if (customer) localStorage.setItem('tj-cliente', JSON.stringify(customer));
+  else localStorage.removeItem('tj-cliente');
+}
+function renderCustomer() {
+  const box = $('customerBox');
+  if (!box) return;
+  if (customer) {
+    box.innerHTML = `<div class="customer-hello"><strong>Olá, ${escapeHtml(customer.name.split(' ')[0])}! 👋</strong>
+      <span>${customer.coupon_available
+        ? 'Seu cupom <b>BEMVINDO10</b> de 10% OFF está ativo e entra automático no seu primeiro pedido.'
+        : 'Você já usou seu cupom de boas-vindas. Obrigado pela preferência!'}</span></div>`;
+    if (!$('customerName').value) $('customerName').value = customer.name;
+    if (!$('customerPhone').value) $('customerPhone').value = customer.phone;
+  } else {
+    box.innerHTML = `<form id="registerForm" class="register-form">
+      <div class="register-text"><strong>🎁 Cadastre-se e ganhe 10% de desconto</strong>
+      <span>Nome e celular rapidinho. O cupom vale no seu primeiro pedido.</span></div>
+      <input id="regName" required maxlength="120" placeholder="Seu nome" aria-label="Seu nome">
+      <input id="regPhone" required inputmode="tel" maxlength="20" placeholder="Seu celular com DDD" aria-label="Seu celular">
+      <button type="submit">Quero meu cupom</button></form>`;
+    $('registerForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        const data = await api('/api/customers', { method: 'POST',
+          body: JSON.stringify({ name: $('regName').value.trim(), phone: $('regPhone').value }) });
+        customer = { name: data.name, phone: data.phone, coupon_available: data.coupon_available };
+        saveCustomer(); renderCustomer(); renderCheckout();
+        toast(data.coupon_available
+          ? 'Cadastro feito! Cupom BEMVINDO10 de 10% OFF ativo no seu primeiro pedido. 🎉'
+          : 'Você já é cadastrado e já usou o cupom de boas-vindas.');
+      } catch (error) { toast(error.message); }
+    });
+  }
+}
+
 async function loadMenu() {
   const data = await api('/api/menu');
   settings = data.settings;
@@ -234,6 +274,7 @@ async function loadMenu() {
   renderAdminItems();
   fillSettings();
   updateCartBar();
+  renderCustomer();
 }
 
 function renderCategories() {
@@ -401,7 +442,8 @@ function totals() {
   const zone = isDelivery ? selectedZone() : null;
   const delivery = isDelivery ? (zone ? zone.fee_cents : settings.delivery_fee_cents) : 0;
   const deliveryUnknown = isDelivery && deliveryZones().length > 0 && !zone && !settings.delivery_fee_cents;
-  return { subtotal, delivery, total: subtotal + delivery, zone, deliveryUnknown };
+  const discount = customer && customer.coupon_available ? Math.round(subtotal * 0.10) : 0;
+  return { subtotal, delivery, discount, total: subtotal - discount + delivery, zone, deliveryUnknown };
 }
 
 function changeQty(id, delta) {
@@ -426,9 +468,10 @@ function renderCheckout() {
   $('cartLines').innerHTML = entries.map(({ item, qty }) => `
     <div class="cart-line"><span>${qty}× ${escapeHtml(item.name)}</span><strong>${money(item.price_cents * qty)}</strong></div>
   `).join('') || '<p>Seu pedido está vazio.</p>';
-  const { subtotal, delivery, total, deliveryUnknown } = totals();
+  const { subtotal, delivery, discount, total, deliveryUnknown } = totals();
   $('totals').innerHTML = `
     <div><span>Subtotal</span><span>${money(subtotal)}</span></div>
+    ${discount ? `<div class="discount-line"><span>Cupom BEMVINDO10 (-10%)</span><span>-${money(discount)}</span></div>` : ''}
     <div><span>Entrega</span><span>${deliveryUnknown ? 'A consultar' : (delivery ? money(delivery) : 'Grátis / retirada')}</span></div>
     ${settings.pix_key ? `<div><span>Chave Pix</span><span>${escapeHtml(settings.pix_key)}</span></div>` : ''}
     <div class="grand"><span>Total</span><span>${money(total)}</span></div>`;
@@ -732,6 +775,7 @@ function printOrder(order) {
       <hr>
       ${order.items.map((line) => `<div class="receipt-line"><span>${line.qty}× ${escapeHtml(line.name)}</span><span>${money(line.price_cents * line.qty)}</span></div>`).join('')}
       <hr>
+      ${order.discount_cents ? `<div class="receipt-line"><span>Cupom BEMVINDO10 (-10%)</span><span>-${money(order.discount_cents)}</span></div>` : ''}
       ${order.delivery_fee_cents ? `<div class="receipt-line"><span>Taxa de entrega</span><span>${money(order.delivery_fee_cents)}</span></div>` : ''}
       <div class="receipt-line receipt-total"><span>TOTAL</span><span>${money(order.total_cents)}</span></div>
       ${order.notes ? `<p>Obs.: ${escapeHtml(order.notes)}</p>` : ''}
@@ -1008,13 +1052,14 @@ $('checkoutForm').addEventListener('submit', async (event) => {
   if ($('fulfillment').value === 'Entrega' && deliveryZones().length > 0 && !$('customerNeighborhood').value) {
     return toast('Selecione o bairro da entrega.');
   }
-  const { subtotal, delivery, total, zone, deliveryUnknown } = totals();
+  const { subtotal, delivery, discount, total, zone, deliveryUnknown } = totals();
   const lines = [
     `Olá, ${settings.store_name}! Quero fazer um pedido:`,
     '',
     ...entries.map(({ item, qty }) => `${qty}× ${item.name} — ${money(item.price_cents * qty)}`),
     '',
     `Subtotal: ${money(subtotal)}`,
+    ...(discount ? [`Cupom BEMVINDO10 (-10%): -${money(discount)}`] : []),
     `Entrega: ${deliveryUnknown ? 'a consultar (bairro não listado)' : (delivery ? money(delivery) : 'Grátis / retirada')}`,
     `Total: ${money(total)}`,
     '',
@@ -1033,6 +1078,8 @@ $('checkoutForm').addEventListener('submit', async (event) => {
       method: 'POST',
       body: JSON.stringify({
         customer_name: $('customerName').value.trim(),
+        customer_phone: customer ? customer.phone : $('customerPhone').value,
+        coupon: discount ? 'BEMVINDO10' : '',
         payment_method: $('payment').value,
         delivery_fee_cents: deliveryUnknown ? 0 : delivery,
         notes: [
@@ -1044,6 +1091,7 @@ $('checkoutForm').addEventListener('submit', async (event) => {
         items: entries.map(({ item, qty }) => ({ item_id: item.id, qty })),
       }),
     });
+    if (discount && customer) { customer.coupon_available = false; saveCustomer(); renderCustomer(); }
   } catch { /* se o sistema falhar, o pedido ainda vai pelo WhatsApp */ }
   const whatsappUrl = `https://wa.me/${whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
   if (whatsappWindow) whatsappWindow.location = whatsappUrl;

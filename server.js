@@ -57,6 +57,13 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     closed_at TEXT
   );
+  CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL UNIQUE,
+    coupon_used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
   CREATE TABLE IF NOT EXISTS cash_movements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     type TEXT NOT NULL DEFAULT 'entrada',
@@ -74,6 +81,8 @@ if (!db.prepare('SELECT COUNT(*) AS total FROM dining_tables').get().total) {
 const orderColumns = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 if (!orderColumns.includes('source')) db.exec("ALTER TABLE orders ADD COLUMN source TEXT NOT NULL DEFAULT 'mesa'");
 if (!orderColumns.includes('delivery_fee_cents')) db.exec('ALTER TABLE orders ADD COLUMN delivery_fee_cents INTEGER NOT NULL DEFAULT 0');
+if (!orderColumns.includes('discount_cents')) db.exec('ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0');
+if (!orderColumns.includes('customer_phone')) db.exec("ALTER TABLE orders ADD COLUMN customer_phone TEXT NOT NULL DEFAULT ''");
 // Migração para bancos criados antes das taxas por bairro.
 const settingsColumns = db.prepare('PRAGMA table_info(settings)').all().map((c) => c.name);
 if (!settingsColumns.includes('delivery_zones')) {
@@ -316,17 +325,41 @@ async function handleApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/health') {
     return sendJson(res, 200, { ok: true });
   }
+  if (req.method === 'POST' && url.pathname === '/api/customers') {
+    const body = await readJson(req);
+    const name = cleanText(body.name, 120);
+    let phone = String(body.phone || '').replace(/\D/g, '');
+    if ((phone.length === 12 || phone.length === 13) && phone.startsWith('55')) phone = phone.slice(2);
+    if (!name) return sendJson(res, 400, { error: 'Informe seu nome.' });
+    if (phone.length < 10 || phone.length > 11) return sendJson(res, 400, { error: 'Informe um celular válido com DDD.' });
+    db.prepare(`INSERT INTO customers (name, phone) VALUES (?, ?)
+      ON CONFLICT(phone) DO UPDATE SET name = excluded.name`).run(name, phone);
+    const customer = db.prepare('SELECT name, phone, coupon_used FROM customers WHERE phone = ?').get(phone);
+    return sendJson(res, 200, { ok: true, name: customer.name, phone: customer.phone,
+      coupon: 'BEMVINDO10', coupon_available: !customer.coupon_used });
+  }
   if (req.method === 'POST' && url.pathname === '/api/orders') {
     const body = await readJson(req);
     const lines = parseOrderItems(body.items);
     const deliveryFee = cleanMoneyCents(body.delivery_fee_cents);
+    const subtotal = orderTotal(lines);
+    let phone = String(body.customer_phone || '').replace(/\D/g, '');
+    if ((phone.length === 12 || phone.length === 13) && phone.startsWith('55')) phone = phone.slice(2);
+    let discount = 0;
+    if (String(body.coupon || '').toUpperCase() === 'BEMVINDO10' && phone) {
+      const customer = db.prepare('SELECT coupon_used FROM customers WHERE phone = ?').get(phone);
+      if (customer && !customer.coupon_used) {
+        discount = Math.round(subtotal * 0.10);
+        db.prepare('UPDATE customers SET coupon_used = 1 WHERE phone = ?').run(phone);
+      }
+    }
     const result = db.prepare(`
-      INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes, source, delivery_fee_cents, payment_method)
-      VALUES (NULL, ?, ?, ?, 'novo', ?, 'whatsapp', ?, ?)
+      INSERT INTO orders (table_number, customer_name, items, total_cents, status, notes, source, delivery_fee_cents, payment_method, discount_cents, customer_phone)
+      VALUES (NULL, ?, ?, ?, 'novo', ?, 'whatsapp', ?, ?, ?, ?)
     `).run(cleanText(body.customer_name, 120), JSON.stringify(lines),
-      orderTotal(lines) + deliveryFee, cleanText(body.notes, 500), deliveryFee,
-      cleanText(body.payment_method, 40));
-    return sendJson(res, 201, { ok: true, order_id: Number(result.lastInsertRowid) });
+      subtotal - discount + deliveryFee, cleanText(body.notes, 500), deliveryFee,
+      cleanText(body.payment_method, 40), discount, phone);
+    return sendJson(res, 201, { ok: true, order_id: Number(result.lastInsertRowid), discount_cents: discount });
   }
   if (req.method === 'GET' && url.pathname === '/api/menu') {
     return sendJson(res, 200, { settings: getSettings(), items: getItems() });
@@ -469,6 +502,9 @@ async function handleApi(req, res, url) {
           closed_at = CASE WHEN ? = 'fechada' THEN CURRENT_TIMESTAMP ELSE closed_at END
         WHERE id = ?
       `).run(status, payment, status, order.id);
+      if (status === 'cancelada' && order.discount_cents > 0 && order.customer_phone) {
+        db.prepare('UPDATE customers SET coupon_used = 0 WHERE phone = ?').run(order.customer_phone);
+      }
       const updated = serializeOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id));
       return sendJson(res, 200, { order: updated, ...getOperations() });
     }
@@ -523,11 +559,11 @@ const INDEX_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cardápio online</title>
   <meta name="description" content="Cardápio online com pedido pelo WhatsApp">
-  <link rel="stylesheet" href="/styles.css?v=37">
+  <link rel="stylesheet" href="/styles.css?v=38">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/app.js?v=37"></script>
+  <script src="/app.js?v=38"></script>
 </body>
 </html>`;
 

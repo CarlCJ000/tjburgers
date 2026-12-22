@@ -327,3 +327,15 @@ body:not(.sistema) main { padding-bottom:150px; }
 @media (max-width:640px){ .hero-tiles{grid-template-columns:repeat(2,1fr);} .promo img{height:120px;} body:not(.sistema) .card img{width:38%;} }
 
 .cart-bar { bottom: 86px !important; z-index: 45; }
+
+.customer-box { margin:14px 0 4px; }
+.register-form { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:center; background:linear-gradient(135deg,#2a0d0d,#17171d); border:1px solid #5c1a1a; border-radius:18px; padding:16px; }
+.register-text { grid-column:1/-1; display:flex; flex-direction:column; gap:2px; }
+.register-text strong { color:#fff; font-size:1.05rem; }
+.register-text span { color:#e8c9c6; font-size:.9rem; }
+.register-form input { border-radius:999px; border:1px solid #3a3a44; background:#101014; color:#fff; padding:12px 16px; font:inherit; width:100%; box-sizing:border-box; }
+.register-form button { background:var(--red); color:#fff; border:0; border-radius:999px; padding:12px 20px; font-weight:800; cursor:pointer; font:inherit; white-space:nowrap; }
+.customer-hello { display:flex; flex-direction:column; gap:2px; background:#12160f; border:1px solid #2c4a1e; border-radius:18px; padding:14px 16px; color:#dff0d2; }
+.customer-hello span { font-size:.92rem; color:#b9d6a4; }
+.discount-line { color:#2e9e4f; font-weight:700; }
+@media (max-width:640px){ .register-form{grid-template-columns:1fr;} .register-form button{width:100%;} }
