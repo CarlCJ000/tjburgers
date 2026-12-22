@@ -1122,3 +1122,18 @@ loadMenu()
     }
   })
   .catch((error) => toast(error.message));
+
+(function wireHero(){
+  const img=document.getElementById('promoImg');
+  if(img && ITEM_IMAGES['Combo Classic']) img.src=ITEM_IMAGES['Combo Classic'];
+  const goCombo=()=>{ const b=[...document.querySelectorAll('.chip')].find(c=>c.textContent.includes('Combos')); if(b)b.click(); document.getElementById('items')?.scrollIntoView({behavior:'smooth'}); };
+  document.getElementById('promoBtn')?.addEventListener('click',goCombo);
+  document.querySelectorAll('.bottom-nav button').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active')); btn.classList.add('active');
+    const n=btn.dataset.nav;
+    if(n==='inicio') window.scrollTo({top:0,behavior:'smooth'});
+    if(n==='cardapio') document.getElementById('items')?.scrollIntoView({behavior:'smooth'});
+    if(n==='carrinho') document.querySelector('.cart-bar')?.scrollIntoView({behavior:'smooth'});
+    if(n==='whats') document.getElementById('heroWhatsapp')?.click();
+  }));
+})();
