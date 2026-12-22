@@ -342,3 +342,6 @@ body:not(.sistema) main { padding-bottom:150px; }
 
 .open-badge.closed { background:#5c1a1a !important; color:#ffb3ab !important; }
 .hours-line { color:#e8c9c6; margin:6px 0 0; font-size:.92rem; }
+
+.kitchen-items { font-size:1.15rem; font-weight:700; line-height:1.5; margin:8px 0; }
+.kitchen-card { border-left:6px solid var(--red); }

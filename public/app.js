@@ -31,6 +31,7 @@ document.getElementById('app').innerHTML = `
     <nav class="tabs" aria-label="Áreas do cardápio">
       <button id="tabMenu" class="tab active" type="button">Cardápio</button>
       <button id="tabTables" class="tab" type="button">Mesas</button>
+      <button id="tabKitchen" class="tab" type="button">Cozinha</button>
       <button id="tabCash" class="tab" type="button">Caixa</button>
       <button id="tabAdmin" class="tab" type="button">Gerenciar</button>
     </nav>
@@ -113,6 +114,9 @@ document.getElementById('app').innerHTML = `
           <div id="tableDetail" class="panel hidden"></div>
         </div>
 
+        <div id="adminKitchenSection" class="hidden">
+          <div class="panel"><h3>👨‍🍳 Cozinha — pedidos pra preparar</h3><div id="kitchenOrders"></div></div>
+        </div>
         <div id="adminCashSection" class="hidden">
           <div class="panel">
             <h3>Caixa de hoje</h3>
@@ -532,6 +536,7 @@ async function loadOperations() {
   }
   renderTables();
   renderCash();
+    renderKitchen();
 }
 
 function openOrderForTable(number) {
@@ -632,6 +637,39 @@ function renderWhatsOrders() {
       });
       if (data) toast('Pedido do WhatsApp lançado no caixa.');
     }));
+}
+
+function renderKitchen() {
+  const box = $('kitchenOrders');
+  if (!box || !operations) return;
+  const queue = operations.open_orders.filter((o) => ['novo', 'preparando'].includes(o.status));
+  const ready = operations.open_orders.filter((o) => o.status === 'pronta');
+  const tab = $('tabKitchen');
+  if (tab) tab.textContent = queue.length ? `Cozinha (${queue.length})` : 'Cozinha';
+  const origin = (o) => o.table_number ? `🪑 Mesa ${o.table_number}` : `💬 WhatsApp — ${escapeHtml(o.customer_name || 'Cliente')}`;
+  const card = (o) => `
+    <div class="table-menu-group whats-order kitchen-card">
+      <strong>${origin(o)} • Pedido #${o.id}</strong>
+      <p class="kitchen-items">${o.items.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join('<br>')}</p>
+      ${o.notes ? `<p class="muted picker-desc">Obs.: ${escapeHtml(o.notes)}</p>` : ''}
+      <p class="muted picker-desc">Status: <strong>${o.status === 'novo' ? 'NOVO' : 'EM PREPARO'}</strong></p>
+      <div class="actions wrap-actions">
+        ${o.status === 'novo' ? `<button class="btn primary" type="button" data-kitchen-accept="${o.id}">Aceitar e preparar</button>` : ''}
+        ${o.status === 'preparando' ? `<button class="btn primary" type="button" data-kitchen-ready="${o.id}">Marcar pronta ✅</button>` : ''}
+        <button class="btn ghost" type="button" data-kitchen-print="${o.id}">Imprimir comanda</button>
+      </div>
+    </div>`;
+  box.innerHTML = `
+    ${queue.length ? `<div class="kanban">${queue.map(card).join('')}</div>` : '<p class="muted">Nenhum pedido na cozinha agora. 🎉</p>'}
+    ${ready.length ? `<h4 class="picker-category">Prontos aguardando (${ready.length})</h4>
+      ${ready.map((o) => `<p class="muted">✅ ${origin(o)} — ${o.items.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join(', ')}</p>`).join('')}` : ''}`;
+  const find = (id) => operations.open_orders.find((o) => o.id === Number(id));
+  box.querySelectorAll('[data-kitchen-accept]').forEach((b) =>
+    b.addEventListener('click', () => updateOrder(Number(b.dataset.kitchenAccept), { status: 'preparando' })));
+  box.querySelectorAll('[data-kitchen-ready]').forEach((b) =>
+    b.addEventListener('click', () => updateOrder(Number(b.dataset.kitchenReady), { status: 'pronta' })));
+  box.querySelectorAll('[data-kitchen-print]').forEach((b) =>
+    b.addEventListener('click', () => printOrder(find(b.dataset.kitchenPrint))));
 }
 
 function renderTables() {
@@ -764,8 +802,8 @@ function renderTableDetail() {
       tableCart = new Map();
       renderTables();
       renderCash();
-      toast('Pedido lançado na mesa.');
-      printOrder(data.order);
+      renderKitchen();
+      toast('Pedido enviado pra cozinha! 👨‍🍳');
     } catch (error) { toast(error.message); }
   });
 
@@ -785,8 +823,7 @@ function renderTableDetail() {
     $('closeOrderForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const payment = $('closePayment').value;
-      const data = await updateOrder(order.id, { status: 'fechada', payment_method: payment });
-      if (data?.order) printOrder(data.order);
+      await updateOrder(order.id, { status: 'fechada', payment_method: payment });
     });
   }
 }
@@ -797,6 +834,7 @@ async function updateOrder(id, payload) {
     operations = data;
     renderTables();
     renderCash();
+    renderKitchen();
     toast('Conta atualizada.');
     return data;
   } catch (error) {
@@ -889,6 +927,7 @@ function showAdminSection(section) {
   $('menuView').classList.add('hidden');
   $('adminView').classList.add('hidden');
   $('adminTablesSection').classList.toggle('hidden', section !== 'tables');
+  $('adminKitchenSection').classList.toggle('hidden', section !== 'kitchen');
   $('adminCashSection').classList.toggle('hidden', section !== 'cash');
   loadOperations();
 }
@@ -898,12 +937,14 @@ async function showView(mode) {
   if (mode === false) mode = 'menu';
   $('tabMenu').classList.toggle('active', mode === 'menu');
   $('tabTables').classList.toggle('active', mode === 'tables');
+  $('tabKitchen').classList.toggle('active', mode === 'kitchen');
   $('tabCash').classList.toggle('active', mode === 'cash');
   $('tabAdmin').classList.toggle('active', mode === 'admin');
   if (mode === 'menu') {
     $('menuView').classList.remove('hidden');
     $('adminView').classList.add('hidden');
     $('adminTablesSection').classList.add('hidden');
+    $('adminKitchenSection').classList.add('hidden');
     $('adminCashSection').classList.add('hidden');
     return;
   }
@@ -913,6 +954,7 @@ async function showView(mode) {
     $('menuView').classList.add('hidden');
     $('adminView').classList.remove('hidden');
     $('adminTablesSection').classList.add('hidden');
+    $('adminKitchenSection').classList.add('hidden');
     $('adminCashSection').classList.add('hidden');
     toast('Entre com a senha para acessar.');
     return;
@@ -921,6 +963,7 @@ async function showView(mode) {
     $('menuView').classList.add('hidden');
     $('adminView').classList.remove('hidden');
     $('adminTablesSection').classList.add('hidden');
+    $('adminKitchenSection').classList.add('hidden');
     $('adminCashSection').classList.add('hidden');
   } else {
     showAdminSection(mode);
@@ -1063,6 +1106,7 @@ if (sistemaParam === '0') localStorage.removeItem('tj-sistema');
 const sistemaMode = localStorage.getItem('tj-sistema') === '1';
 if (!sistemaMode) {
   $('tabTables').classList.add('hidden');
+  $('tabKitchen').classList.add('hidden');
   $('tabCash').classList.add('hidden');
   $('tabAdmin').classList.add('hidden');
   document.querySelector('.tabs').classList.add('hidden');
